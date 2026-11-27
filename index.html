@@ -1,0 +1,2689 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>CourtFlow｜バドミントン運営・参加者DB管理</title>
+  <style>
+    /* ==========================================================================
+       CourtFlow Design System (100% Offline, Mobile-First 360px+)
+       ========================================================================== */
+    :root {
+      --navy-950: #0b1220;
+      --navy-900: #0f172a;
+      --navy-800: #1e293b;
+      --navy-700: #334155;
+      --navy-600: #475569;
+      --slate-500: #64748b;
+      --slate-400: #94a3b8;
+      --slate-300: #cbd5e1;
+      --slate-200: #e2e8f0;
+      --slate-100: #f1f5f9;
+      --slate-50: #f8fafc;
+      --white: #ffffff;
+
+      --teal-700: #0f766e;
+      --teal-600: #0d9488;
+      --emerald-600: #059669;
+      --emerald-500: #10b981;
+      --emerald-100: #d1fae5;
+      --emerald-50: #ecfdf5;
+
+      --blue-700: #1d4ed8;
+      --blue-600: #2563eb;
+      --blue-200: #bfdbfe;
+      --blue-50: #eff6ff;
+
+      --pink-700: #be185d;
+      --pink-600: #db2777;
+      --pink-200: #fbcfe8;
+      --pink-50: #fdf2f8;
+
+      --amber-700: #b45309;
+      --amber-500: #f59e0b;
+      --amber-100: #fef3c7;
+      --amber-50: #fffbeb;
+
+      --red-700: #b91c1c;
+      --red-600: #dc2626;
+      --red-100: #fee2e2;
+      --red-50: #fef2f2;
+
+      --purple-700: #7e22ce;
+      --purple-100: #f3e8ff;
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+      --shadow-lg: 0 10px 26px rgba(15, 23, 42, 0.18);
+
+      --header-h: 52px;
+      --nav-h: 62px;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0; padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+      background-color: var(--slate-100);
+      color: var(--navy-900);
+      line-height: 1.45;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    button, input, select, textarea { font-family: inherit; font-size: inherit; }
+    button { cursor: pointer; border: none; background: none; color: inherit; padding: 0; }
+    button:disabled { opacity: 0.42; cursor: not-allowed; }
+
+    /* ==========================================================================
+       Compact Non-Overlapping Header (360px+ Safe)
+       ========================================================================== */
+    .app-header {
+      position: sticky; top: 0; z-index: 40;
+      height: var(--header-h);
+      background: linear-gradient(135deg, var(--navy-950), var(--navy-800));
+      color: var(--white);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 10px;
+      box-shadow: var(--shadow-md);
+      gap: 6px;
+    }
+
+    .brand {
+      display: flex; align-items: center; gap: 6px;
+      min-width: 0; flex: 1 1 auto;
+    }
+
+    .brand-icon {
+      width: 28px; height: 28px; border-radius: 8px;
+      background: linear-gradient(135deg, var(--emerald-500), var(--teal-600));
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-weight: 800; font-size: 16px; letter-spacing: -0.02em;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .brand-accent { color: #34d399; }
+
+    .header-actions {
+      display: flex; align-items: center; gap: 6px; flex-shrink: 0;
+    }
+
+    .court-stepper {
+      display: flex; align-items: center;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 8px; padding: 2px;
+    }
+
+    .court-stepper button {
+      width: 26px; height: 26px; border-radius: 6px;
+      color: var(--white); font-weight: 800; font-size: 15px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .court-stepper button:active { background: rgba(255, 255, 255, 0.22); }
+
+    .court-stepper-val {
+      font-size: 12px; font-weight: 800; padding: 0 5px;
+      white-space: nowrap; min-width: 30px; text-align: center;
+    }
+
+    .btn-header {
+      height: 30px; padding: 0 8px; border-radius: 8px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: var(--white); font-size: 11px; font-weight: 700;
+      display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+    }
+    .btn-header:active:not(:disabled) { background: rgba(255, 255, 255, 0.24); }
+
+    .undo-badge {
+      background: var(--emerald-500); color: var(--white);
+      font-size: 10px; padding: 1px 5px; border-radius: 99px;
+      min-width: 17px; text-align: center;
+    }
+
+    @media (max-width: 380px) {
+      .brand-title { font-size: 15px; }
+      .btn-header-label { display: none; }
+    }
+
+    /* ==========================================================================
+       Main Layout & Bottom 5-Tab Navigation
+       ========================================================================== */
+    .app-main {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 12px 12px calc(var(--nav-h) + 26px);
+    }
+
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 40;
+      height: var(--nav-h);
+      background: var(--white);
+      border-top: 1px solid var(--slate-200);
+      display: grid; grid-template-columns: repeat(5, 1fr);
+      box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.06);
+      padding-bottom: env(safe-area-inset-bottom, 0);
+    }
+
+    .nav-item {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 3px; color: var(--slate-500); font-size: 10px; font-weight: 700;
+      position: relative;
+    }
+    .nav-item.active { color: var(--teal-600); }
+    .nav-item.active::before {
+      content: ""; position: absolute; top: 0; left: 18%; right: 18%;
+      height: 3px; background: var(--emerald-500); border-radius: 0 0 4px 4px;
+    }
+    .nav-item svg { width: 20px; height: 20px; }
+
+    /* ==========================================================================
+       Common UI
+       ========================================================================== */
+    .section-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 10px; gap: 8px; flex-wrap: wrap;
+    }
+    .section-title {
+      font-size: 15px; font-weight: 800; color: var(--navy-900);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .count-pill {
+      font-size: 11px; font-weight: 700; background: var(--slate-200);
+      color: var(--navy-700); padding: 2px 8px; border-radius: 99px;
+    }
+
+    .card {
+      background: var(--white); border-radius: var(--radius-lg);
+      border: 1px solid var(--slate-200); box-shadow: var(--shadow-sm);
+      padding: 14px; margin-bottom: 12px;
+    }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      min-height: 40px; padding: 8px 14px; border-radius: var(--radius-md);
+      font-size: 13px; font-weight: 700; transition: transform 0.08s;
+    }
+    .btn:active:not(:disabled) { transform: scale(0.98); }
+    .btn-sm { min-height: 34px; padding: 5px 10px; font-size: 12px; border-radius: var(--radius-sm); }
+    .btn-xs { min-height: 28px; padding: 3px 8px; font-size: 11px; border-radius: 7px; }
+    .btn-block { width: 100%; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--emerald-500), var(--teal-600));
+      color: var(--white); box-shadow: 0 2px 6px rgba(13, 148, 136, 0.25);
+    }
+    .btn-navy { background: var(--navy-800); color: var(--white); }
+    .btn-outline { background: var(--white); color: var(--navy-800); border: 1.5px solid var(--slate-300); }
+    .btn-danger { background: var(--red-600); color: var(--white); }
+    .btn-danger-outline { background: var(--red-50); color: var(--red-700); border: 1px solid #fecaca; }
+
+    /* Badges */
+    .badge {
+      display: inline-flex; align-items: center; gap: 3px;
+      font-size: 11px; font-weight: 700; padding: 2px 7px;
+      border-radius: 6px; white-space: nowrap;
+    }
+    .badge-m { background: var(--blue-50); color: var(--blue-700); border: 1px solid var(--blue-200); }
+    .badge-f { background: var(--pink-50); color: var(--pink-700); border: 1px solid var(--pink-200); }
+    .badge-skill { background: var(--slate-100); color: var(--navy-700); border: 1px solid var(--slate-200); }
+    .badge-matches { background: var(--navy-800); color: var(--white); }
+    .badge-rest-1 { background: var(--amber-100); color: var(--amber-700); border: 1px solid #fde68a; }
+    .badge-rest-high { background: var(--red-600); color: var(--white); animation: pulseSoft 1.8s infinite; }
+    .badge-pv-zero { background: var(--emerald-100); color: var(--emerald-600); border: 1px solid #a7f3d0; }
+    .badge-pv-one { background: var(--amber-100); color: var(--amber-700); border: 1px solid #fcd34d; }
+    .badge-pv-high { background: var(--red-100); color: var(--red-700); border: 1px solid #fca5a5; }
+    .badge-tag-good { background: var(--emerald-50); color: var(--emerald-600); border: 1px solid #a7f3d0; }
+    .badge-tag-warn { background: var(--amber-50); color: var(--amber-700); border: 1px solid #fde68a; }
+    .badge-tag-ng { background: var(--red-50); color: var(--red-700); border: 1px solid #fecaca; }
+    .badge-tag-prio { background: var(--purple-100); color: var(--purple-700); border: 1px solid #e9d5ff; }
+    .badge-gold { background: #fef08a; color: #854d0e; border: 1px solid #fde047; }
+
+    @keyframes pulseSoft { 0%, 100% { opacity: 1; } 50% { opacity: 0.78; } }
+
+    /* Sub Tabs */
+    .sub-tabs {
+      display: flex; background: var(--slate-200); padding: 3px;
+      border-radius: 11px; margin-bottom: 12px; gap: 3px;
+      overflow-x: auto; -webkit-overflow-scrolling: touch;
+    }
+    .sub-tab-btn {
+      flex: 1 0 auto; min-height: 33px; padding: 4px 10px;
+      border-radius: 8px; font-size: 12px; font-weight: 700;
+      color: var(--navy-700); white-space: nowrap;
+    }
+    .sub-tab-btn.active {
+      background: var(--white); color: var(--navy-900); box-shadow: var(--shadow-sm);
+    }
+
+    /* ==========================================================================
+       Courts & Waiting List
+       ========================================================================== */
+    .courts-grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 18px; }
+    @media (min-width: 680px) { .courts-grid { grid-template-columns: repeat(2, 1fr); } }
+
+    .court-card {
+      background: var(--white); border-radius: var(--radius-lg);
+      border: 2px solid var(--slate-200); overflow: hidden; box-shadow: var(--shadow-sm);
+    }
+    .court-card.playing { border-color: var(--emerald-500); box-shadow: 0 4px 14px rgba(16, 185, 129, 0.14); }
+    .court-card-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 12px; background: var(--slate-50); border-bottom: 1px solid var(--slate-200);
+    }
+    .court-card.playing .court-card-head {
+      background: linear-gradient(90deg, var(--navy-900), var(--navy-800));
+      color: var(--white); border-bottom: none;
+    }
+    .court-label-btn {
+      font-weight: 800; font-size: 14px; display: inline-flex; align-items: center; gap: 6px;
+      padding: 2px 4px; border-radius: 6px;
+    }
+    .court-status-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--slate-400); }
+    .court-card.playing .court-status-dot { background: var(--emerald-500); box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.3); }
+    .court-timer {
+      font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 800;
+      background: rgba(255, 255, 255, 0.14); padding: 2px 9px; border-radius: 99px;
+    }
+    .court-body { padding: 12px; }
+    .court-empty-actions { display: grid; grid-template-columns: 1.35fr 1fr; gap: 8px; }
+
+    .matchup-box { display: grid; grid-template-columns: 1fr auto 1fr; align-items: stretch; gap: 8px; margin-bottom: 10px; }
+    .team-col {
+      background: var(--slate-50); border: 1px solid var(--slate-200);
+      border-radius: var(--radius-md); padding: 8px; display: flex; flex-direction: column; gap: 5px;
+    }
+    .team-col-head { display: flex; justify-content: space-between; font-size: 11px; font-weight: 800; color: var(--slate-500); }
+    .player-chip {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 5px 8px; border-radius: 8px; font-size: 13px; font-weight: 700; gap: 4px;
+    }
+    .player-chip.m { background: var(--blue-50); color: var(--blue-700); border: 1px solid var(--blue-200); }
+    .player-chip.f { background: var(--pink-50); color: var(--pink-700); border: 1px solid var(--pink-200); }
+    .vs-pill {
+      align-self: center; font-size: 11px; font-weight: 900; color: var(--slate-500);
+      background: var(--slate-200); width: 26px; height: 26px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    .focus-banner {
+      background: linear-gradient(135deg, var(--navy-800), var(--navy-700));
+      color: var(--white); border-radius: var(--radius-md); padding: 10px 12px;
+      margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .waiting-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+    @media (min-width: 560px) { .waiting-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (min-width: 900px) { .waiting-grid { grid-template-columns: repeat(3, 1fr); } }
+
+    .wait-card {
+      background: var(--white); border: 1.5px solid var(--slate-200);
+      border-radius: var(--radius-md); padding: 10px 12px;
+      display: flex; flex-direction: column; gap: 7px; cursor: pointer;
+    }
+    .wait-card.focused { border-color: var(--emerald-500); background: var(--emerald-50); box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22); }
+    .wait-card.status-resting { background: var(--amber-50); border-color: #fde68a; }
+    .wait-card.status-left { background: var(--slate-100); opacity: 0.72; }
+    .wait-card-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .wait-name-wrap { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .gender-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .gender-dot.m { background: var(--blue-600); }
+    .gender-dot.f { background: var(--pink-600); }
+    .wait-name { font-weight: 800; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .wait-badges { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+    .wait-card-bottom {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 6px; padding-top: 6px; border-top: 1px dashed var(--slate-200);
+    }
+    .status-seg { display: inline-flex; background: var(--slate-100); border-radius: 8px; padding: 2px; gap: 2px; }
+    .status-seg button { font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 6px; color: var(--slate-500); }
+    .status-seg button.active-waiting { background: var(--emerald-500); color: var(--white); }
+    .status-seg button.active-resting { background: var(--amber-500); color: var(--white); }
+    .status-seg button.active-left { background: var(--navy-600); color: var(--white); }
+
+    .pv-overlay-row {
+      display: flex; align-items: center; gap: 5px; background: var(--white);
+      border: 1px solid var(--slate-200); border-radius: 8px; padding: 5px 8px;
+    }
+
+    /* ==========================================================================
+       KPI, Charts, Accounting, Forms, Tables
+       ========================================================================== */
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; }
+    @media (min-width: 640px) { .kpi-grid { grid-template-columns: repeat(4, 1fr); } }
+    .kpi-box {
+      background: var(--white); border: 1px solid var(--slate-200);
+      border-radius: var(--radius-md); padding: 10px 12px; box-shadow: var(--shadow-sm);
+    }
+    .kpi-box.accent { background: linear-gradient(135deg, var(--teal-700), var(--emerald-600)); color: var(--white); border: none; }
+    .kpi-box.navy { background: linear-gradient(135deg, var(--navy-900), var(--navy-800)); color: var(--white); border: none; }
+    .kpi-label { font-size: 11px; font-weight: 700; opacity: 0.8; }
+    .kpi-val { font-size: 20px; font-weight: 900; margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+    .bar-chart { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+    .bar-row { display: grid; grid-template-columns: 58px 1fr 78px; align-items: center; gap: 8px; font-size: 12px; }
+    .bar-track { height: 18px; background: var(--slate-100); border-radius: 6px; overflow: hidden; }
+    .bar-fill { height: 100%; background: linear-gradient(90deg, var(--emerald-500), var(--teal-600)); border-radius: 6px; transition: width 0.3s; }
+
+    .data-table-wrap { overflow-x: auto; border: 1px solid var(--slate-200); border-radius: var(--radius-md); background: var(--white); }
+    .data-table { border-collapse: collapse; width: 100%; font-size: 12px; white-space: nowrap; }
+    .data-table th, .data-table td { border-bottom: 1px solid var(--slate-100); padding: 8px 8px; text-align: left; }
+    .data-table th { background: var(--slate-50); font-weight: 800; color: var(--navy-700); border-bottom: 1px solid var(--slate-200); }
+    .data-table tr.clickable:hover { background: var(--emerald-50); cursor: pointer; }
+
+    .matrix-table { border-collapse: collapse; width: 100%; font-size: 11px; white-space: nowrap; }
+    .matrix-table th, .matrix-table td { border: 1px solid var(--slate-200); padding: 6px 5px; text-align: center; }
+    .matrix-table th { background: var(--slate-50); font-weight: 800; }
+    .matrix-table th:first-child, .matrix-table td:first-child {
+      position: sticky; left: 0; z-index: 2; background: var(--slate-50);
+      text-align: left; padding-left: 8px; min-width: 78px;
+    }
+
+    .preset-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .preset-chip { padding: 5px 10px; border-radius: 99px; font-size: 12px; font-weight: 700; border: 1px solid var(--slate-300); }
+    .preset-chip.exp { background: var(--red-50); color: var(--red-700); border-color: #fecaca; }
+    .preset-chip.inc { background: var(--emerald-50); color: var(--emerald-600); border-color: #a7f3d0; }
+
+    .wechat-preview {
+      background: var(--slate-50); border: 1.5px solid var(--slate-200); border-radius: var(--radius-md);
+      padding: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px; line-height: 1.55; white-space: pre-wrap; word-break: break-word;
+      max-height: 320px; overflow-y: auto; margin-bottom: 10px;
+    }
+
+    .first-toggle {
+      padding: 4px 8px; border-radius: 7px; font-size: 11px; font-weight: 700;
+      border: 1px solid var(--slate-300); background: var(--white); color: var(--slate-500);
+    }
+    .first-toggle.on { background: var(--amber-100); color: var(--amber-700); border-color: #fcd34d; }
+
+    .form-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .field-label { display: block; font-size: 11px; font-weight: 800; color: var(--navy-700); margin-bottom: 4px; }
+    .input, .select, .textarea {
+      width: 100%; min-height: 38px; padding: 7px 10px;
+      border: 1.5px solid var(--slate-300); border-radius: 10px;
+      background: var(--white); color: var(--navy-900); font-size: 13.5px;
+    }
+    .input:focus, .select:focus, .textarea:focus { outline: none; border-color: var(--emerald-500); }
+
+    .list-row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--slate-100);
+    }
+    .list-row:last-child { border-bottom: none; }
+    .checkbox-lg { width: 20px; height: 20px; accent-color: var(--emerald-600); flex-shrink: 0; }
+
+    /* ==========================================================================
+       Modals & Toasts
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 100; background: rgba(15, 23, 42, 0.62);
+      backdrop-filter: blur(2px); display: none; align-items: flex-end; justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+    @media (min-width: 640px) { .modal-backdrop { align-items: center; padding: 16px; } }
+    .modal-sheet {
+      background: var(--white); width: 100%; max-width: 660px; max-height: 92vh;
+      border-radius: 20px 20px 0 0; display: flex; flex-direction: column; overflow: hidden;
+      box-shadow: var(--shadow-lg);
+    }
+    @media (min-width: 640px) { .modal-sheet { border-radius: 20px; max-height: 88vh; } }
+    .modal-head {
+      padding: 12px 16px; background: var(--navy-900); color: var(--white);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .modal-title { font-size: 15px; font-weight: 800; }
+    .modal-close {
+      width: 30px; height: 30px; border-radius: 8px; background: rgba(255,255,255,0.14);
+      color: var(--white); font-size: 18px; display: flex; align-items: center; justify-content: center;
+    }
+    .modal-body { padding: 14px 16px; overflow-y: auto; flex: 1; }
+    .modal-foot {
+      padding: 10px 16px; border-top: 1px solid var(--slate-200);
+      background: var(--slate-50); display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap;
+    }
+
+    .proposal-card { border: 2px solid var(--slate-200); border-radius: var(--radius-md); padding: 12px; margin-bottom: 10px; }
+    .proposal-card.rank-1 { border-color: var(--emerald-500); background: linear-gradient(180deg, #f0fdf4 0%, #fff 40px); }
+    .builder-slots { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; margin-bottom: 12px; align-items: center; }
+    .slot-team { background: var(--slate-50); border: 1px solid var(--slate-200); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .slot-btn {
+      width: 100%; min-height: 42px; border-radius: 8px; border: 2px dashed var(--slate-300);
+      background: var(--white); padding: 6px 8px; font-size: 12px; font-weight: 700;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .slot-btn.active-target { border-color: var(--emerald-500); background: var(--emerald-50); }
+    .slot-btn.filled-m { border-style: solid; border-color: var(--blue-200); background: var(--blue-50); color: var(--blue-700); }
+    .slot-btn.filled-f { border-style: solid; border-color: var(--pink-200); background: var(--pink-50); color: var(--pink-700); }
+    .picker-list { display: grid; grid-template-columns: 1fr; gap: 6px; max-height: 240px; overflow-y: auto; }
+    @media (min-width: 520px) { .picker-list { grid-template-columns: repeat(2, 1fr); } }
+    .picker-item { border: 1.5px solid var(--slate-200); border-radius: 10px; padding: 8px 10px; background: var(--white); text-align: left; display: flex; flex-direction: column; gap: 4px; }
+
+    .toast-container {
+      position: fixed; top: calc(var(--header-h) + 8px); left: 50%; transform: translateX(-50%);
+      z-index: 200; display: flex; flex-direction: column; gap: 6px;
+      width: calc(100% - 24px); max-width: 420px; pointer-events: none;
+    }
+    .toast {
+      background: var(--navy-900); color: var(--white); padding: 10px 14px; border-radius: 12px;
+      font-size: 13px; font-weight: 700; box-shadow: var(--shadow-lg); border-left: 4px solid var(--emerald-500);
+    }
+    .toast.warn { border-left-color: var(--amber-500); }
+    .toast.error { border-left-color: var(--red-600); }
+
+    .empty-state { text-align: center; padding: 22px 12px; color: var(--slate-500); font-size: 13px; }
+    .import-row { padding: 8px 10px; border: 1px solid var(--slate-200); border-radius: 10px; margin-bottom: 6px; background: var(--slate-50); font-size: 12.5px; }
+    .import-row.is-new { background: var(--amber-50); border-color: #fde68a; }
+    .import-row.is-dup { background: var(--blue-50); border-color: var(--blue-200); }
+  </style>
+</head>
+<body>
+  <!-- Compact Non-Overlapping Header -->
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2L8 12h8L12 2z"></path>
+          <path d="M8 12l-2 5h12l-2-5"></path>
+          <circle cx="12" cy="19.5" r="2.5"></circle>
+        </svg>
+      </div>
+      <div class="brand-title">Court<span class="brand-accent">Flow</span></div>
+    </div>
+    <div class="header-actions">
+      <div class="court-stepper" title="コート数（1〜8面）">
+        <button type="button" id="btnCourtMinus" aria-label="コートを減らす">−</button>
+        <span class="court-stepper-val" id="headerCourtCount">2面</span>
+        <button type="button" id="btnCourtPlus" aria-label="コートを増やす">＋</button>
+      </div>
+      <button type="button" class="btn-header" id="btnUndo" disabled title="直前の操作を1手戻す（最大20手）">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 7v6h6"></path>
+          <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"></path>
+        </svg>
+        <span class="btn-header-label">戻す</span>
+        <span class="undo-badge" id="undoCountBadge">0</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="toast-container" id="toastContainer"></div>
+  <main class="app-main" id="appMain"></main>
+
+  <!-- Bottom 5-Tab Navigation -->
+  <nav class="bottom-nav" aria-label="メインナビゲーション">
+    <button type="button" class="nav-item active" data-tab="courts">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"></rect><line x1="12" y1="4" x2="12" y2="20"></line><line x1="3" y1="12" x2="21" y2="12"></line></svg>
+      <span>コート</span>
+    </button>
+    <button type="button" class="nav-item" data-tab="members">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+      <span>メンバー</span>
+    </button>
+    <button type="button" class="nav-item" data-tab="accounting">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
+      <span>会計・報告</span>
+    </button>
+    <button type="button" class="nav-item" data-tab="stats">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+      <span>履歴・統計</span>
+    </button>
+    <button type="button" class="nav-item" data-tab="settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+      <span>設定</span>
+    </button>
+  </nav>
+
+  <!-- Generic Modal -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal-sheet" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <div class="modal-title" id="modalTitle">タイトル</div>
+        <button type="button" class="modal-close" id="modalCloseBtn" aria-label="閉じる">×</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-foot" id="modalFoot"></div>
+    </div>
+  </div>
+
+  <script>
+    /* ==========================================================================
+       CourtFlow v3 - Offline Badminton Realtime Court & Attendance DB Manager
+       ========================================================================== */
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'courtflow_v3';
+      const MAX_UNDO = 20;
+      const WEEKDAYS_JA = ['日', '月', '火', '水', '木', '金', '土'];
+
+      const SAMPLE_MASTER = [
+        { id: 'm_01', name: '永井', gender: 'M', skill: 7 },
+        { id: 'm_02', name: '神田', gender: 'M', skill: 9 },
+        { id: 'm_03', name: '太刀川', gender: 'M', skill: 5 },
+        { id: 'm_04', name: '山中', gender: 'M', skill: 7 },
+        { id: 'm_05', name: '彭', gender: 'M', skill: 7 },
+        { id: 'm_06', name: 'Judy', gender: 'F', skill: 7 },
+        { id: 'm_07', name: 'May', gender: 'F', skill: 5 },
+        { id: 'm_08', name: '渡邊ま', gender: 'F', skill: 5 },
+        { id: 'm_09', name: '本間', gender: 'M', skill: 5 },
+        { id: 'm_10', name: 'Wilson', gender: 'M', skill: 5 }
+      ];
+
+      const SAMPLE_LOGS = [
+        {
+          id: 'log_s1', date: '2026-01-11', sessionLabel: '1142回目', isSpecial: false, eventName: '新年初打ち',
+          participants: [
+            { name: '永井', isFirstTime: false }, { name: '神田', isFirstTime: false },
+            { name: '太刀川', isFirstTime: false }, { name: '山中', isFirstTime: false },
+            { name: 'Judy', isFirstTime: false }, { name: 'May', isFirstTime: false }
+          ]
+        },
+        {
+          id: 'log_s2', date: '2026-02-08', sessionLabel: '1146回目', isSpecial: false, eventName: '',
+          participants: [
+            { name: '永井', isFirstTime: false }, { name: '神田', isFirstTime: false },
+            { name: '山中', isFirstTime: false }, { name: '彭', isFirstTime: false },
+            { name: 'Judy', isFirstTime: false }, { name: '渡邊ま', isFirstTime: false }
+          ]
+        },
+        {
+          id: 'log_s3', date: '2026-05-10', sessionLabel: '1158回目', isSpecial: false, eventName: '',
+          participants: [
+            { name: '永井', isFirstTime: false }, { name: '太刀川', isFirstTime: false },
+            { name: '山中', isFirstTime: false }, { name: '彭', isFirstTime: false },
+            { name: 'Judy', isFirstTime: false }, { name: 'May', isFirstTime: false },
+            { name: '本間', isFirstTime: true }
+          ]
+        },
+        {
+          id: 'log_s4', date: '2026-11-22', sessionLabel: '1183回目', isSpecial: false, eventName: '',
+          participants: [
+            { name: 'Judy', isFirstTime: false }, { name: 'May', isFirstTime: false },
+            { name: '彭', isFirstTime: false }, { name: '山中', isFirstTime: false },
+            { name: '本間', isFirstTime: false }, { name: '渡邊ま', isFirstTime: false },
+            { name: 'Wilson', isFirstTime: true }, { name: '太刀川', isFirstTime: false },
+            { name: '神田', isFirstTime: false }, { name: '永井', isFirstTime: false }
+          ]
+        }
+      ];
+
+      let state = null;
+      let undoStack = [];
+      let ui = {
+        activeTab: 'courts',
+        courtSubTab: 'live',      // 'live' | 'matrix'
+        memberFilter: 'all',      // 'all' | 'checkedin' | 'unchecked'
+        memberSearch: '',
+        statsPeriod: '2026',      // '2026' | '2025' | 'all' | 'custom'
+        statsStart: '2026-01-01',
+        statsEnd: '2026-12-31',
+        includeSpecial: true,
+        statsSubTab: 'ranking',   // 'ranking' | 'streaks' | 'firsts' | 'monthly' | 'logs'
+        focusedPlayerId: null,
+        builder: null,
+        parsedWechat: null,
+        parsedBulkLogs: null,
+        bulkImportMode: 'excel'   // 'excel' | 'wechat'
+      };
+
+      /* ------------------------------------------------------------------------
+         Utilities
+         ------------------------------------------------------------------------ */
+      function uid(prefix = 'id') {
+        return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+      }
+
+      function escHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      }
+
+      function pairKey(id1, id2) { return id1 < id2 ? `${id1}__${id2}` : `${id2}__${id1}`; }
+
+      function toHalfWidth(str) {
+        return String(str ?? '').replace(/[０-９]/g, s => String.fromCharCode(s.charCodeAt(0) - 0xFEE0));
+      }
+
+      function getTodayIso() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+
+      function parseIsoDate(iso) {
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+        if (!m) {
+          const d = new Date();
+          return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate(), w: WEEKDAYS_JA[d.getDay()] };
+        }
+        const y = parseInt(m[1], 10), mo = parseInt(m[2], 10), day = parseInt(m[3], 10);
+        const dt = new Date(y, mo - 1, day);
+        return { y, m: mo, d: day, w: WEEKDAYS_JA[dt.getDay()] };
+      }
+
+      function normalizeDateStr(raw) {
+        const s = toHalfWidth(String(raw || '').trim());
+        const m = /(\d{4})\s*[-/年.]\s*(\d{1,2})\s*[-/月.]\s*(\d{1,2})/.exec(s);
+        if (!m) return null;
+        const y = parseInt(m[1], 10), mo = parseInt(m[2], 10), d = parseInt(m[3], 10);
+        if (y < 2000 || y > 2100 || mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+        return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      }
+
+      function formatSignedYuan(num) {
+        const n = Math.round(Number(num) || 0);
+        return (n >= 0 ? `+${n}` : `${n}`) + '元';
+      }
+
+      function formatDuration(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+      }
+
+      function copyToClipboard(text, msg = 'クリップボードにコピーしました') {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed'; ta.style.top = '-9999px'; ta.style.left = '-9999px';
+          document.body.appendChild(ta);
+          ta.focus(); ta.select();
+          const ok = document.execCommand('copy');
+          ta.remove();
+          showToast(ok ? msg : 'コピーに失敗しました', ok ? 'success' : 'warn');
+        } catch (e) {
+          showToast('コピーに失敗しました', 'error');
+        }
+      }
+
+      function downloadFile(content, filename, mime = 'text/plain;charset=utf-8') {
+        try {
+          const blob = new Blob([content], { type: mime });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url; a.download = filename;
+          document.body.appendChild(a); a.click(); a.remove();
+          URL.revokeObjectURL(url);
+          showToast(`${filename} を保存しました`);
+        } catch (e) {
+          showToast('ファイル保存に失敗しました', 'error');
+        }
+      }
+
+      function showToast(msg, type = 'success') {
+        const container = document.getElementById('toastContainer');
+        const el = document.createElement('div');
+        el.className = 'toast' + (type === 'warn' ? ' warn' : type === 'error' ? ' error' : '');
+        el.textContent = msg;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0'; el.style.transition = 'opacity 0.25s';
+          setTimeout(() => el.remove(), 260);
+        }, 2500);
+      }
+
+      /* ------------------------------------------------------------------------
+         State Initialization & Persistence
+         ------------------------------------------------------------------------ */
+      function createInitialCourts() {
+        return Array.from({ length: 8 }, (_, i) => ({
+          id: i + 1, label: `コート${i + 1}`, status: 'empty',
+          teamA: [], teamB: [], startTime: null, matchSeq: null
+        }));
+      }
+
+      function createFreshState() {
+        const master = SAMPLE_MASTER.map(p => ({ ...p }));
+        const participants = {};
+        let order = 1;
+        master.forEach(p => {
+          participants[p.id] = {
+            id: p.id, name: p.name, gender: p.gender, skill: p.skill, isGuest: false,
+            status: 'waiting', matchCount: 0, consecutiveRests: 0, courtId: null,
+            order: order++, isFirstTime: p.name === 'Wilson',
+            feeType: 'normal', feeCustomAmount: null, feeNote: ''
+          };
+        });
+        return {
+          master,
+          session: {
+            courtCount: 2,
+            courts: createInitialCourts(),
+            participants,
+            nextCheckinOrder: order,
+            pairRules: [],
+            history: [],
+            nextMatchSeq: 1
+          },
+          accounting: {
+            date: getTodayIso(),
+            sessionNumber: 1184,
+            eventName: '',
+            unitFee: 85,
+            prevBalance: 4930,
+            courtChargeBalance: 2339,
+            items: []
+          },
+          practiceLogs: SAMPLE_LOGS.map(l => ({ ...l, participants: l.participants.map(x => ({ ...x })) }))
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) { state = createFreshState(); saveState(); return; }
+          const parsed = JSON.parse(raw);
+          if (!parsed || !Array.isArray(parsed.master) || !parsed.session) throw new Error('bad');
+          if (!Array.isArray(parsed.practiceLogs)) parsed.practiceLogs = [];
+          if (!parsed.accounting) parsed.accounting = createFreshState().accounting;
+          if (!Array.isArray(parsed.accounting.items)) parsed.accounting.items = [];
+          state = parsed;
+        } catch (e) {
+          state = createFreshState();
+          saveState();
+        }
+      }
+
+      function saveState() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+        catch (e) { showToast('保存に失敗しました（容量上限）', 'error'); }
+      }
+
+      function pushUndo(label = '') {
+        undoStack.push({ label, snapshot: JSON.stringify(state.session) });
+        if (undoStack.length > MAX_UNDO) undoStack.shift();
+        updateHeaderUI();
+      }
+
+      function performUndo() {
+        if (!undoStack.length) return;
+        const item = undoStack.pop();
+        state.session = JSON.parse(item.snapshot);
+        ui.focusedPlayerId = null;
+        saveState();
+        renderApp();
+        showToast(item.label ? `戻しました: ${item.label}` : '直前の操作を取り消しました');
+      }
+
+      /* ------------------------------------------------------------------------
+         Realtime Matching Engine (Skill 1-5, Wait, Gender, Pair/Vs, Fixed/NG)
+         ------------------------------------------------------------------------ */
+      function computeTodayMaps() {
+        const pairMap = Object.create(null);
+        const vsMap = Object.create(null);
+        const add = (tA, tB) => {
+          if (tA.length === 2) { const k = pairKey(tA[0], tA[1]); pairMap[k] = (pairMap[k] || 0) + 1; }
+          if (tB.length === 2) { const k = pairKey(tB[0], tB[1]); pairMap[k] = (pairMap[k] || 0) + 1; }
+          for (const a of tA) for (const b of tB) { const kv = pairKey(a, b); vsMap[kv] = (vsMap[kv] || 0) + 1; }
+        };
+        state.session.history.forEach(h => add(h.teamA, h.teamB));
+        state.session.courts.slice(0, state.session.courtCount).forEach(c => {
+          if (c.status === 'playing') add(c.teamA, c.teamB);
+        });
+        return { pairMap, vsMap };
+      }
+
+      function getPairRuleType(id1, id2) {
+        const k = pairKey(id1, id2);
+        const r = state.session.pairRules.find(x => pairKey(x.p1, x.p2) === k);
+        return r ? r.type : null;
+      }
+
+      function generateProposals() {
+        const waiting = Object.values(state.session.participants).filter(p => p.status === 'waiting');
+        if (waiting.length < 4) return [];
+
+        const { pairMap, vsMap } = computeTodayMaps();
+        const minM = Math.min(...waiting.map(p => p.matchCount));
+        const sorted = [...waiting].sort((a, b) =>
+          (a.matchCount * 100 - a.consecutiveRests * 45) - (b.matchCount * 100 - b.consecutiveRests * 45) || (Math.random() - 0.5)
+        );
+        const pool = sorted.slice(0, 14);
+        const ruleLookup = Object.create(null);
+        state.session.pairRules.forEach(r => { ruleLookup[pairKey(r.p1, r.p2)] = r.type; });
+
+        const candidates = [];
+        const evalSplit = (tA, tB) => {
+          let pen = 0;
+          let maxRest = 0;
+          for (const p of [...tA, ...tB]) {
+            pen += (p.matchCount - minM) * 45;
+            pen -= p.consecutiveRests * 32;
+            if (p.consecutiveRests > maxRest) maxRest = p.consecutiveRests;
+          }
+          const sumA = tA[0].skill + tA[1].skill;
+          const sumB = tB[0].skill + tB[1].skill;
+          const skillDiff = Math.abs(sumA - sumB);
+          pen += skillDiff * 14;
+
+          const mA = (tA[0].gender === 'M' ? 1 : 0) + (tA[1].gender === 'M' ? 1 : 0);
+          const mB = (tB[0].gender === 'M' ? 1 : 0) + (tB[1].gender === 'M' ? 1 : 0);
+          let genderLabel = '変則';
+          if (mA === 2 && mB === 2) genderLabel = '男ダブ';
+          else if (mA === 0 && mB === 0) genderLabel = '女ダブ';
+          else if (mA === 1 && mB === 1) genderLabel = 'ミックス';
+          else if ((mA === 2 && mB === 0) || (mA === 0 && mB === 2)) { genderLabel = '男女対決'; pen += 95; }
+          else { pen += 35; }
+
+          const kA = pairKey(tA[0].id, tA[1].id), kB = pairKey(tB[0].id, tB[1].id);
+          const pA = pairMap[kA] || 0, pB = pairMap[kB] || 0;
+          pen += (pA * pA + pB * pB) * 60;
+
+          const sumVs = (vsMap[pairKey(tA[0].id, tB[0].id)] || 0) + (vsMap[pairKey(tA[0].id, tB[1].id)] || 0) +
+                        (vsMap[pairKey(tA[1].id, tB[0].id)] || 0) + (vsMap[pairKey(tA[1].id, tB[1].id)] || 0);
+          pen += sumVs * 15;
+
+          let hasNG = false, hasPrio = false;
+          if (ruleLookup[kA] === 'ng' || ruleLookup[kB] === 'ng') { pen += 5000; hasNG = true; }
+          if (ruleLookup[kA] === 'priority') { pen -= (pA === 0 ? 120 : 40); hasPrio = true; }
+          if (ruleLookup[kB] === 'priority') { pen -= (pB === 0 ? 120 : 40); hasPrio = true; }
+
+          pen += Math.random() * 0.4;
+          const setKey = [tA[0].id, tA[1].id, tB[0].id, tB[1].id].sort().join(',');
+          return { teamA: [tA[0].id, tA[1].id], teamB: [tB[0].id, tB[1].id], sumA, sumB, skillDiff, genderLabel, pA, pB, sumVs, maxRest, hasNG, hasPrio, setKey, pen };
+        };
+
+        const n = pool.length;
+        for (let i = 0; i < n - 3; i++)
+          for (let j = i + 1; j < n - 2; j++)
+            for (let k = j + 1; k < n - 1; k++)
+              for (let l = k + 1; l < n; l++) {
+                candidates.push(evalSplit([pool[i], pool[j]], [pool[k], pool[l]]));
+                candidates.push(evalSplit([pool[i], pool[k]], [pool[j], pool[l]]));
+                candidates.push(evalSplit([pool[i], pool[l]], [pool[j], pool[k]]));
+              }
+
+        candidates.sort((a, b) => a.pen - b.pen);
+        const top = [], used = new Set();
+        for (const c of candidates) {
+          if (top.length >= 3) break;
+          if (waiting.length >= 5 && used.has(c.setKey)) continue;
+          top.push(c); used.add(c.setKey);
+        }
+        return top;
+      }
+
+      /* ------------------------------------------------------------------------
+         Court & Member Actions
+         ------------------------------------------------------------------------ */
+      function getOrderedParticipants() {
+        return Object.values(state.session.participants).sort((a, b) => (a.order || 0) - (b.order || 0));
+      }
+
+      function getMinMatchesForLateJoin() {
+        const active = state.session.history.length > 0 || state.session.courts.some(c => c.status === 'playing');
+        if (!active) return 0;
+        const list = Object.values(state.session.participants).filter(p => p.status === 'waiting' || p.status === 'playing');
+        return list.length ? Math.min(...list.map(p => p.matchCount)) : 0;
+      }
+
+      function startMatch(courtId, teamA, teamB) {
+        const court = state.session.courts.find(c => c.id === courtId);
+        if (!court || court.status === 'playing') return;
+        const set = new Set([...teamA, ...teamB]);
+        if (set.size !== 4) { showToast('重複のない4名を選んでください', 'error'); return; }
+
+        pushUndo(`${court.label}の試合開始`);
+        const seq = state.session.nextMatchSeq++;
+        court.status = 'playing'; court.teamA = [...teamA]; court.teamB = [...teamB];
+        court.startTime = Date.now(); court.matchSeq = seq;
+
+        for (const p of Object.values(state.session.participants)) {
+          if (set.has(p.id)) {
+            p.status = 'playing'; p.courtId = courtId; p.matchCount += 1; p.consecutiveRests = 0;
+          } else if (p.status === 'waiting') {
+            p.consecutiveRests += 1;
+          }
+        }
+        if (ui.focusedPlayerId && set.has(ui.focusedPlayerId)) ui.focusedPlayerId = null;
+        saveState(); closeModal(); renderApp();
+        showToast(`${court.label}で第${seq}試合を開始`);
+      }
+
+      function finishMatch(courtId) {
+        const court = state.session.courts.find(c => c.id === courtId);
+        if (!court || court.status !== 'playing') return;
+        pushUndo(`${court.label}の試合終了`);
+        state.session.history.push({
+          seq: court.matchSeq || state.session.history.length + 1,
+          courtId: court.id, courtLabel: court.label,
+          teamA: [...court.teamA], teamB: [...court.teamB],
+          startTime: court.startTime || Date.now(), endTime: Date.now()
+        });
+        [...court.teamA, ...court.teamB].forEach(pid => {
+          const p = state.session.participants[pid];
+          if (p) { p.status = 'waiting'; p.courtId = null; }
+        });
+        court.status = 'empty'; court.teamA = []; court.teamB = []; court.startTime = null; court.matchSeq = null;
+        saveState(); renderApp();
+        showToast(`${court.label}の試合を終了しました`);
+      }
+
+      function changeCourtCount(delta) {
+        const next = state.session.courtCount + delta;
+        if (next < 1 || next > 8) return;
+        if (delta < 0 && state.session.courts[state.session.courtCount - 1]?.status === 'playing') {
+          showToast('試合中のコートは減らせません', 'warn'); return;
+        }
+        pushUndo(`コート数を${next}面に変更`);
+        state.session.courtCount = next;
+        saveState(); renderApp();
+      }
+
+      function checkInMaster(masterId, checked) {
+        const m = state.master.find(x => x.id === masterId);
+        if (!m) return;
+        const ex = state.session.participants[masterId];
+        if (checked && !ex) {
+          pushUndo(`${m.name}チェックイン`);
+          const initM = getMinMatchesForLateJoin();
+          state.session.participants[masterId] = {
+            id: m.id, name: m.name, gender: m.gender, skill: m.skill, isGuest: false,
+            status: 'waiting', matchCount: initM, consecutiveRests: 0, courtId: null,
+            order: state.session.nextCheckinOrder++, isFirstTime: false,
+            feeType: 'normal', feeCustomAmount: null, feeNote: ''
+          };
+          saveState(); renderApp();
+          if (initM > 0) showToast(`${m.name}さん追加（途中参加補正: ${initM}戦）`);
+        } else if (!checked && ex) {
+          if (ex.status === 'playing') { showToast('試合中のため外せません', 'warn'); renderApp(); return; }
+          pushUndo(`${m.name}チェックイン解除`);
+          delete state.session.participants[masterId];
+          if (ui.focusedPlayerId === masterId) ui.focusedPlayerId = null;
+          saveState(); renderApp();
+        }
+      }
+
+      /* ------------------------------------------------------------------------
+         Accounting & WeChat Report Logic
+         ------------------------------------------------------------------------ */
+      function getParticipantFee(p, unit) {
+        if (p.feeType === 'free') return 0;
+        if (p.feeType === 'half') return Math.round(unit / 2);
+        if (p.feeType === 'custom') return Math.max(0, Math.round(Number(p.feeCustomAmount) || 0));
+        return unit;
+      }
+
+      function computeAccounting() {
+        const acc = state.accounting;
+        const unit = Math.max(0, Math.round(Number(acc.unitFee) || 0));
+        const ordered = getOrderedParticipants();
+        let totalFee = 0, normalCnt = 0, freeCnt = 0;
+        const customMap = new Map();
+
+        ordered.forEach(p => {
+          const f = getParticipantFee(p, unit);
+          totalFee += f;
+          if (p.feeType === 'normal' || f === unit) normalCnt++;
+          else if (f === 0) freeCnt++;
+          else customMap.set(f, (customMap.get(f) || 0) + 1);
+        });
+
+        let feeDetail = `${unit}元×${ordered.length}人`;
+        if (normalCnt !== ordered.length) {
+          const parts = [];
+          if (normalCnt > 0) parts.push(`${unit}元×${normalCnt}人`);
+          for (const [amt, cnt] of customMap.entries()) parts.push(`${amt}元×${cnt}人`);
+          feeDetail = parts.join('+');
+          if (freeCnt > 0) feeDetail = feeDetail ? `${feeDetail}、無料${freeCnt}人` : `無料${freeCnt}人`;
+        }
+
+        let inc = 0, exp = 0;
+        acc.items.forEach(it => {
+          const a = Math.max(0, Math.round(Number(it.amount) || 0));
+          if (it.type === 'income') inc += a; else exp += a;
+        });
+
+        const prev = Math.round(Number(acc.prevBalance) || 0);
+        const cur = prev + totalFee + inc - exp;
+        const charge = Math.round(Number(acc.courtChargeBalance) || 0);
+        return { ordered, unit, totalFee, feeDetail, prev, cur, charge };
+      }
+
+      function buildWechatReportText() {
+        const acc = state.accounting;
+        const s = computeAccounting();
+        const dt = parseIsoDate(acc.date);
+        const names = s.ordered.map(p => p.isFirstTime ? `${p.name}(初参加)` : p.name).join('、');
+
+        const lines = [
+          `${dt.y}年${dt.m}月${dt.d}日(${dt.w})の練習(${acc.sessionNumber}回目)の参加者。`,
+          '',
+          `(敬称略)  ${names} 計${s.ordered.length}人`,
+          '',
+          '会計報告',
+          '',
+          '前回繰越金',
+          formatSignedYuan(s.prev),
+          '',
+          `${dt.m}月${dt.d}日　練習参加費`,
+          `+${s.totalFee}元(${s.feeDetail})`
+        ];
+        acc.items.forEach(it => {
+          const a = Math.max(0, Math.round(Number(it.amount) || 0));
+          lines.push('', it.name || '項目', (it.type === 'income' ? '+' : '-') + a + '元');
+        });
+        lines.push('', '今回繰越金', formatSignedYuan(s.cur), '', 'コート代チャージ残高', formatSignedYuan(s.charge));
+        return lines.join('\n');
+      }
+
+      /* ------------------------------------------------------------------------
+         Parsers: WeChat Recruit / Excel Attendance Sheet / WeChat Past Reports
+         ------------------------------------------------------------------------ */
+      function parseWechatRecruit(rawText) {
+        const text = String(rawText || '').replace(/\r\n/g, '\n');
+        let sessionNumber = null, unitFee = null, dateIso = null, courtCount = null, courtLabels = [];
+        const mS = /第\s*([0-9０-９]+)\s*回/.exec(text);
+        if (mS) sessionNumber = parseInt(toHalfWidth(mS[1]), 10);
+        const mF = /【会費】\s*([0-9０-９]+)\s*元/.exec(text) || /会費[^\d０-９]*([0-9０-９]+)\s*元/.exec(text);
+        if (mF) unitFee = parseInt(toHalfWidth(mF[1]), 10);
+        const mD = /【日時】[^0-9０-９]*([0-9０-９]+)\s*月\s*([0-9０-９]+)\s*日/.exec(text) || /([0-9０-９]+)\s*月\s*([0-9０-９]+)\s*日/.exec(text);
+        if (mD) dateIso = `${new Date().getFullYear()}-${String(parseInt(toHalfWidth(mD[1]), 10)).padStart(2, '0')}-${String(parseInt(toHalfWidth(mD[2]), 10)).padStart(2, '0')}`;
+        const mC = /([0-9０-９]+)\s*コート(?:\s*[（(]([^）)]+)[）)])?/.exec(text);
+        if (mC) {
+          const c = parseInt(toHalfWidth(mC[1]), 10);
+          if (c >= 1 && c <= 8) courtCount = c;
+          if (mC[2]) courtLabels = toHalfWidth(mC[2]).split(/[,、，\s\/]+/).map(s => s.trim()).filter(Boolean).map(p => (/^\d+$/.test(p) ? `コート${p}` : p));
+        }
+
+        const entries = [], seen = new Set();
+        const lineRe = /^\s*([0-9０-９]+)\s*(?:[、.,.)）:：]\s*|\s+)(.*)$/;
+        for (const line of text.split('\n')) {
+          const m = lineRe.exec(line);
+          if (!m) continue;
+          let rest = m[2].trim();
+          if (!rest || /^(コート|先着|時間|会費)/.test(rest)) continue;
+          let isFirstTime = /[（(]\s*初(?:参加)?\s*[）)]/.test(rest);
+          let cleanName = rest.replace(/\s*[（(]\s*初(?:参加)?\s*[）)]\s*/g, '').trim();
+          if (!cleanName) continue;
+          const key = cleanName.toLowerCase();
+          if (seen.has(key)) continue;
+          seen.add(key);
+          const matched = state.master.find(mp => mp.name.trim().toLowerCase() === key);
+          entries.push({
+            name: matched ? matched.name : cleanName,
+            isFirstTime, matchedId: matched ? matched.id : null,
+            gender: matched ? matched.gender : 'M', skill: matched ? matched.skill : 5,
+            addToMaster: !matched
+          });
+        }
+        return { sessionNumber, unitFee, dateIso, courtCount, courtLabels, entries };
+      }
+
+      function parseParticipantToken(raw) {
+        let s = String(raw || '').trim();
+        if (!s || /^計\s*\d+/.test(s)) return null;
+        const isFirstTime = /[（(]\s*初(?:参加)?\s*[）)]/.test(s);
+        s = s.replace(/\s*[（(]\s*初(?:参加)?\s*[）)]\s*/g, '').trim();
+        if (!s) return null;
+        return { name: s, isFirstTime };
+      }
+
+      function splitCsvLine(line) {
+        const res = [];
+        let cur = '', inQ = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (inQ) {
+            if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+            else if (ch === '"') inQ = false;
+            else cur += ch;
+          } else {
+            if (ch === '"') inQ = true;
+            else if (ch === ',') { res.push(cur); cur = ''; }
+            else cur += ch;
+          }
+        }
+        res.push(cur);
+        return res;
+      }
+
+      function parseExcelAttendance(rawText) {
+        const lines = String(rawText || '').replace(/\r\n/g, '\n').split('\n').filter(l => l.trim());
+        const logs = [];
+        for (const line of lines) {
+          const cols = line.includes('\t') ? line.split('\t') : splitCsvLine(line);
+          if (cols.length < 4) continue;
+          // Auto-detect whether Col 0 is No. or Date
+          let dateIdx = -1;
+          if (normalizeDateStr(cols[0])) dateIdx = 0;
+          else if (normalizeDateStr(cols[1])) dateIdx = 1;
+          else continue; // Header or non-data row
+
+          const date = normalizeDateStr(cols[dateIdx]);
+          // Expected order from dateIdx: [date, weekday, sessionLabel, eventName, count, p1, p2...]
+          const sessionRaw = String(cols[dateIdx + 2] || '').trim();
+          const eventName = String(cols[dateIdx + 3] || '').trim();
+          const isSpecial = /特別|大会|合宿|イベント/.test(sessionRaw) || (sessionRaw !== '' && !/\d/.test(sessionRaw));
+          const sessionLabel = sessionRaw || '通常回';
+
+          // Participants start after count column (dateIdx + 5), or if count col is non-numeric, dateIdx + 4
+          const maybeCount = toHalfWidth(String(cols[dateIdx + 4] || '').trim());
+          const pStart = /^\d+$/.test(maybeCount) || maybeCount === '' ? dateIdx + 5 : dateIdx + 4;
+
+          const participants = [];
+          const seen = new Set();
+          for (let i = pStart; i < cols.length; i++) {
+            const p = parseParticipantToken(cols[i]);
+            if (p && !seen.has(p.name.toLowerCase())) {
+              seen.add(p.name.toLowerCase());
+              participants.push(p);
+            }
+          }
+          if (participants.length === 0) continue;
+
+          const isDup = state.practiceLogs.some(l => l.date === date && l.sessionLabel === sessionLabel);
+          logs.push({ date, sessionLabel, isSpecial, eventName, participants, isDup });
+        }
+        return logs;
+      }
+
+      function parseWechatPastReports(rawText) {
+        const text = String(rawText || '').replace(/\r\n/g, '\n');
+        const re = /([0-9０-９]{4})\s*年\s*([0-9０-９]{1,2})\s*月\s*([0-9０-９]{1,2})\s*日[^\n]*?[\(（]([^\)）]+)[\)）][^\n]*?参加者[^\n]*\n+[\s\S]*?(?:\(敬称略\)|（敬称略）)?\s*([^\n]+)/g;
+        const logs = [];
+        let m;
+        while ((m = re.exec(text)) !== null) {
+          const y = parseInt(toHalfWidth(m[1]), 10);
+          const mo = parseInt(toHalfWidth(m[2]), 10);
+          const d = parseInt(toHalfWidth(m[3]), 10);
+          const date = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          const sessionLabel = toHalfWidth(m[4]).trim();
+          const isSpecial = !/\d/.test(sessionLabel);
+          const namesLine = m[5].replace(/計\s*[0-9０-９]+\s*人.*$/, '').trim();
+          const tokens = namesLine.split(/[、,，]+/);
+          const participants = [], seen = new Set();
+          for (const tk of tokens) {
+            const p = parseParticipantToken(tk);
+            if (p && !seen.has(p.name.toLowerCase())) {
+              seen.add(p.name.toLowerCase());
+              participants.push(p);
+            }
+          }
+          if (!participants.length) continue;
+          const isDup = state.practiceLogs.some(l => l.date === date && l.sessionLabel === sessionLabel);
+          logs.push({ date, sessionLabel, isSpecial, eventName: '', participants, isDup });
+        }
+        return logs;
+      }
+
+      /* ------------------------------------------------------------------------
+         Statistics Engine (Year-End Party Analytics)
+         ------------------------------------------------------------------------ */
+      function getFilteredLogs() {
+        let start = '', end = '';
+        if (ui.statsPeriod === '2026') { start = '2026-01-01'; end = '2026-12-31'; }
+        else if (ui.statsPeriod === '2025') { start = '2025-01-01'; end = '2025-12-31'; }
+        else if (ui.statsPeriod === 'custom') { start = ui.statsStart || '2000-01-01'; end = ui.statsEnd || '2099-12-31'; }
+
+        return state.practiceLogs
+          .filter(l => {
+            if (!ui.includeSpecial && l.isSpecial) return false;
+            if (start && l.date < start) return false;
+            if (end && l.date > end) return false;
+            return true;
+          })
+          .sort((a, b) => a.date.localeCompare(b.date) || a.sessionLabel.localeCompare(b.sessionLabel));
+      }
+
+      function computeAnalytics(logs) {
+        const totalSessions = logs.length;
+        const memberStats = new Map(); // name -> { name, count, firstDate, firstSession, sessions:[], maxStreak, maxRange, curStreak }
+        const monthlyMap = new Map();  // 'YYYY-MM' -> { ym, sessions, totalPeople }
+
+        logs.forEach((log, idx) => {
+          const ym = log.date.slice(0, 7);
+          if (!monthlyMap.has(ym)) monthlyMap.set(ym, { ym, sessions: 0, totalPeople: 0 });
+          const mo = monthlyMap.get(ym);
+          mo.sessions += 1;
+          mo.totalPeople += log.participants.length;
+
+          const presentSet = new Set();
+          log.participants.forEach(p => {
+            presentSet.add(p.name);
+            if (!memberStats.has(p.name)) {
+              memberStats.set(p.name, {
+                name: p.name, count: 0, isFirstInPeriod: false,
+                firstDate: null, firstSession: null, sessions: [],
+                maxStreak: 0, maxStart: '', maxEnd: '', curStreak: 0, curStart: ''
+              });
+            }
+            const ms = memberStats.get(p.name);
+            ms.count += 1;
+            ms.sessions.push({ date: log.date, sessionLabel: log.sessionLabel, eventName: log.eventName, isFirstTime: p.isFirstTime });
+            if (p.isFirstTime && !ms.isFirstInPeriod) {
+              ms.isFirstInPeriod = true;
+              ms.firstDate = log.date;
+              ms.firstSession = log.sessionLabel;
+            }
+          });
+
+          // Update streaks across all tracked members
+          for (const ms of memberStats.values()) {
+            if (presentSet.has(ms.name)) {
+              if (ms.curStreak === 0) ms.curStart = log.date;
+              ms.curStreak += 1;
+              if (ms.curStreak > ms.maxStreak) {
+                ms.maxStreak = ms.curStreak;
+                ms.maxStart = ms.curStart;
+                ms.maxEnd = log.date;
+              }
+            } else {
+              ms.curStreak = 0;
+              ms.curStart = '';
+            }
+          }
+        });
+
+        const totalAttendance = logs.reduce((s, l) => s + l.participants.length, 0);
+        const avgAttendance = totalSessions ? (totalAttendance / totalSessions).toFixed(1) : '0.0';
+
+        // Ranking with tie handling
+        const ranking = Array.from(memberStats.values()).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ja'));
+        let lastCnt = -1, lastRank = 0;
+        ranking.forEach((r, i) => {
+          if (r.count !== lastCnt) { lastRank = i + 1; lastCnt = r.count; }
+          r.rank = lastRank;
+          r.rate = totalSessions ? Math.round((r.count / totalSessions) * 100) : 0;
+        });
+
+        const perfect = totalSessions > 0 ? ranking.filter(r => r.count === totalSessions) : [];
+        const nearPerfect = totalSessions >= 3 ? ranking.filter(r => r.count === totalSessions - 1) : [];
+        const maxStreaks = [...ranking].filter(r => r.maxStreak >= 2).sort((a, b) => b.maxStreak - a.maxStreak || b.count - a.count);
+        const activeStreaks = [...ranking].filter(r => r.curStreak >= 2).sort((a, b) => b.curStreak - a.curStreak);
+        const firstTimers = ranking.filter(r => r.isFirstInPeriod).sort((a, b) => (a.firstDate || '').localeCompare(b.firstDate || ''));
+        const monthly = Array.from(monthlyMap.values()).sort((a, b) => a.ym.localeCompare(b.ym));
+
+        return { totalSessions, totalAttendance, avgAttendance, ranking, perfect, nearPerfect, maxStreaks, activeStreaks, firstTimers, monthly };
+      }
+
+      function buildYearEndSummaryText(logs, an) {
+        const periodLabel = ui.statsPeriod === 'all' ? '全期間' : ui.statsPeriod === 'custom' ? `${ui.statsStart}〜${ui.statsEnd}` : `${ui.statsPeriod}年`;
+        const lines = [
+          `【練習参加集計まとめ（${periodLabel}）】`,
+          `開催回数: ${an.totalSessions}回 / 延べ参加: ${an.totalAttendance}人 / 平均: ${an.avgAttendance}人`,
+          `新規初参加者: ${an.firstTimers.length}名`,
+          '',
+          '■ 参加回数ランキング'
+        ];
+        an.ranking.slice(0, 15).forEach(r => {
+          lines.push(`${r.rank}位 ${r.name}：${r.count}回 (${r.rate}%)${r.isFirstInPeriod ? ' ★初参加' : ''}`);
+        });
+        lines.push('', '■ 皆勤賞・連続参加記録');
+        if (an.perfect.length) lines.push(`皆勤賞(${an.totalSessions}回): ${an.perfect.map(x => x.name).join('、')}`);
+        else if (an.nearPerfect.length) lines.push(`準皆勤(${an.totalSessions - 1}回): ${an.nearPerfect.map(x => x.name).join('、')}`);
+        an.maxStreaks.slice(0, 5).forEach((s, i) => {
+          lines.push(`連続${i + 1}位 ${s.name}：${s.maxStreak}連続 (${s.maxStart}〜${s.maxEnd})`);
+        });
+        if (an.firstTimers.length) {
+          lines.push('', '■ 新規初参加者一覧');
+          an.firstTimers.forEach(f => lines.push(`・${f.name} (${f.firstDate} ${f.firstSession} / 期間計${f.count}回)`));
+        }
+        return lines.join('\n');
+      }
+
+      function exportAnalyticsCsv(an) {
+        const rows = [['順位', '名前', '参加回数', '参加率(%)', '最大連続参加', '現在連続参加', '初参加日']];
+        an.ranking.forEach(r => {
+          rows.push([r.rank, r.name, r.count, r.rate, r.maxStreak, r.curStreak, r.firstDate || '']);
+        });
+        const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+        downloadFile(csv, `courtflow_stats_${getTodayIso().replace(/-/g, '')}.csv`, 'text/csv;charset=utf-8');
+      }
+
+
+      /* ------------------------------------------------------------------------
+         MatchFlow Bi-directional Member Master Sync (skill 1-10 <-> rating)
+         ------------------------------------------------------------------------ */
+      const MATCHFLOW_STORAGE_KEY = 'badminton_allinone_v10';
+
+      function clampSkill10(val) {
+        const n = Math.round(Number(val));
+        if (isNaN(n)) return 5;
+        return Math.max(1, Math.min(10, n));
+      }
+
+      function computeMatchFlowCurrentRatings(mfState) {
+        const ratings = {};
+        const initR = mfState.initialRatings || {};
+        const clampR = v => Math.max(1.0, Math.min(10.0, v));
+        const getInit = n => (typeof initR[n] === 'number' && !isNaN(initR[n])) ? clampR(initR[n]) : 5.0;
+        (mfState.memberMaster || []).forEach(n => { ratings[n] = getInit(n); });
+        Object.keys(initR).forEach(n => { if (ratings[n] === undefined) ratings[n] = getInit(n); });
+
+        const sessions = [];
+        if (Array.isArray(mfState.history)) {
+          mfState.history.forEach(h => { if (h && h.config && h.config.mode !== 'number') sessions.push(h); });
+        }
+        if (mfState.current && mfState.current.config && mfState.current.config.mode !== 'number') {
+          if (!sessions.some(s => s.id === mfState.current.id)) sessions.push(mfState.current);
+        }
+        sessions.sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.id || '').localeCompare(b.id || ''));
+
+        sessions.forEach(sess => {
+          const maxMovRef = (sess.config.matchPoints === 15) ? 10.0 : 15.0;
+          (sess.schedule || []).forEach(item => {
+            (item.matches || []).forEach((m, idx) => {
+              const sc = sess.scores && sess.scores[`r${item.r}_c${idx}`];
+              if (!sc || sc.s1 === '' || sc.s2 === '' || isNaN(Number(sc.s1)) || isNaN(Number(sc.s2))) return;
+              const s1 = Number(sc.s1), s2 = Number(sc.s2);
+              const [a1, a2] = m.p1, [b1, b2] = m.p2;
+              [a1, a2, b1, b2].forEach(p => { if (ratings[p] === undefined) ratings[p] = getInit(p); });
+              const avgA = (ratings[a1] + ratings[a2]) / 2.0, avgB = (ratings[b1] + ratings[b2]) / 2.0;
+              const expA = 1.0 / (1.0 + Math.pow(10, (avgB - avgA) / 2.0));
+              const actA = s1 > s2 ? 1.0 : (s1 < s2 ? 0.0 : 0.5);
+              const movMult = 0.7 + 0.8 * Math.min(1.0, Math.abs(s1 - s2) / maxMovRef);
+              const delta = 0.16 * movMult * (actA - expA);
+              ratings[a1] = clampR(ratings[a1] + delta); ratings[a2] = clampR(ratings[a2] + delta);
+              ratings[b1] = clampR(ratings[b1] - delta); ratings[b2] = clampR(ratings[b2] - delta);
+            });
+          });
+        });
+        return ratings;
+      }
+
+      function importMembersFromMatchFlowData(mfState) {
+        if (!mfState || !Array.isArray(mfState.memberMaster)) {
+          showToast('MatchFlowのメンバーデータが見つかりません', 'warn');
+          return;
+        }
+        const curRatings = computeMatchFlowCurrentRatings(mfState);
+        const genders = mfState.memberGenders || {};
+        let added = 0, updated = 0;
+
+        mfState.memberMaster.forEach(rawName => {
+          const name = String(rawName || '').trim();
+          if (!name) return;
+          const key = name.toLowerCase();
+          const mfGender = genders[name] === 'F' ? 'F' : (genders[name] === 'M' ? 'M' : null);
+          const mfSkill = clampSkill10(curRatings[name] ?? 5.0);
+          const ex = state.master.find(m => m.name.trim().toLowerCase() === key);
+          if (ex) {
+            if (mfGender) ex.gender = mfGender;
+            ex.skill = mfSkill;
+            if (state.session.participants[ex.id]) {
+              state.session.participants[ex.id].gender = ex.gender;
+              state.session.participants[ex.id].skill = ex.skill;
+            }
+            updated++;
+          } else {
+            state.master.push({ id: uid('m'), name, gender: mfGender || 'M', skill: mfSkill });
+            added++;
+          }
+        });
+        saveState();
+        renderApp();
+        showToast(`MatchFlowから同期完了（新規${added}名・更新${updated}名）`);
+      }
+
+      function syncFromMatchFlowLocal() {
+        try {
+          const raw = localStorage.getItem(MATCHFLOW_STORAGE_KEY);
+          if (!raw) {
+            showToast('同じブラウザ内にMatchFlowのデータが見つかりません（JSON読込をお試しください）', 'warn');
+            return;
+          }
+          importMembersFromMatchFlowData(JSON.parse(raw));
+        } catch (e) {
+          showToast('MatchFlowデータの読み込みに失敗しました', 'error');
+        }
+      }
+
+      function pushToMatchFlowLocal() {
+        try {
+          const raw = localStorage.getItem(MATCHFLOW_STORAGE_KEY);
+          if (!raw) {
+            showToast('同じブラウザ内にMatchFlowのデータが見つかりません（先にMatchFlowを一度開いてください）', 'warn');
+            return;
+          }
+          const mfState = JSON.parse(raw);
+          if (!Array.isArray(mfState.memberMaster)) mfState.memberMaster = [];
+          if (!mfState.memberGenders) mfState.memberGenders = {};
+          if (!mfState.initialRatings) mfState.initialRatings = {};
+
+          let added = 0, updated = 0;
+          state.master.forEach(m => {
+            const name = String(m.name || '').trim();
+            if (!name) return;
+            const exName = mfState.memberMaster.find(n => n.trim().toLowerCase() === name.toLowerCase());
+            if (exName) {
+              if (m.gender === 'M' || m.gender === 'F') mfState.memberGenders[exName] = m.gender;
+              updated++;
+            } else {
+              mfState.memberMaster.push(name);
+              if (m.gender === 'M' || m.gender === 'F') mfState.memberGenders[name] = m.gender;
+              mfState.initialRatings[name] = clampSkill10(m.skill);
+              added++;
+            }
+          });
+          localStorage.setItem(MATCHFLOW_STORAGE_KEY, JSON.stringify(mfState));
+          showToast(`MatchFlowへ反映完了（新規${added}名・性別更新${updated}名 / 既存レート保護）`);
+        } catch (e) {
+          showToast('MatchFlowへの反映に失敗しました', 'error');
+        }
+      }
+
+      /* ------------------------------------------------------------------------
+         Modals
+         ------------------------------------------------------------------------ */
+      function openModal(title, bodyHtml, footHtml = '') {
+        document.getElementById('modalTitle').textContent = title;
+        document.getElementById('modalBody').innerHTML = bodyHtml;
+        document.getElementById('modalFoot').innerHTML = footHtml;
+        document.getElementById('modalBackdrop').classList.add('open');
+      }
+
+      function closeModal() {
+        document.getElementById('modalBackdrop').classList.remove('open');
+        ui.builder = null; ui.parsedWechat = null; ui.parsedBulkLogs = null;
+      }
+
+      function openConfirmModal(title, msg, okLabel, onOk, isDanger = false) {
+        openModal(title, `<p style="margin:4px 0 8px;font-size:14px;">${escHtml(msg)}</p>`, `
+          <button type="button" class="btn btn-outline btn-sm" id="cfmCancel">キャンセル</button>
+          <button type="button" class="btn ${isDanger ? 'btn-danger' : 'btn-primary'} btn-sm" id="cfmOk">${escHtml(okLabel)}</button>
+        `);
+        document.getElementById('cfmCancel').onclick = closeModal;
+        document.getElementById('cfmOk').onclick = () => { closeModal(); onOk(); };
+      }
+
+      function openCourtLabelModal(courtId) {
+        const c = state.session.courts.find(x => x.id === courtId);
+        if (!c) return;
+        openModal('コート名の変更', `<label class="field-label">コート名（例: コート9）</label><input id="inpCL" class="input" maxlength="16" value="${escHtml(c.label)}">`, `
+          <button type="button" class="btn btn-outline btn-sm" id="clCancel">キャンセル</button>
+          <button type="button" class="btn btn-primary btn-sm" id="clSave">保存</button>
+        `);
+        document.getElementById('clCancel').onclick = closeModal;
+        document.getElementById('clSave').onclick = () => {
+          c.label = document.getElementById('inpCL').value.trim() || `コート${c.id}`;
+          saveState(); closeModal(); renderApp();
+        };
+      }
+
+      function openAutoProposalModal(courtId) {
+        const c = state.session.courts.find(x => x.id === courtId);
+        const props = generateProposals();
+        if (!props.length) {
+          openModal(`${c.label} 自動提案`, `<div class="empty-state">待機中のメンバーが4名未満です。</div>`, `<button type="button" class="btn btn-outline btn-sm" id="pClose">閉じる</button>`);
+          document.getElementById('pClose').onclick = closeModal;
+          return;
+        }
+        const chip = pid => {
+          const p = state.session.participants[pid];
+          return `<div class="player-chip ${p.gender === 'M' ? 'm' : 'f'}"><span>${escHtml(p.name)}</span><span style="font-size:11px;">★${p.skill}</span></div>`;
+        };
+        const html = props.map((pr, i) => `
+          <div class="proposal-card ${i === 0 ? 'rank-1' : ''}">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:4px;">
+              <span class="badge ${i === 0 ? 'badge-tag-good' : 'badge-matches'}">第${i + 1}候補${i === 0 ? '（最適）' : ''}</span>
+              <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                <span class="badge ${pr.skillDiff <= 2 ? 'badge-tag-good' : 'badge-tag-warn'}">実力差${pr.skillDiff}</span>
+                <span class="badge badge-skill">${pr.genderLabel}</span>
+                <span class="badge ${pr.pA === 0 && pr.pB === 0 ? 'badge-tag-good' : 'badge-tag-warn'}">${pr.pA === 0 && pr.pB === 0 ? '初ペア' : `既P(${pr.pA}/${pr.pB})`}</span>
+                ${pr.hasPrio ? '<span class="badge badge-tag-prio">固定</span>' : ''}
+                ${pr.hasNG ? '<span class="badge badge-tag-ng">NG含</span>' : ''}
+              </div>
+            </div>
+            <div class="matchup-box">
+              <div class="team-col"><div class="team-col-head"><span>A</span><span>計${pr.sumA}</span></div>${chip(pr.teamA[0])}${chip(pr.teamA[1])}</div>
+              <div class="vs-pill">VS</div>
+              <div class="team-col"><div class="team-col-head"><span>B</span><span>計${pr.sumB}</span></div>${chip(pr.teamB[0])}${chip(pr.teamB[1])}</div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1.6fr;gap:8px;">
+              <button type="button" class="btn btn-outline btn-sm" data-ptweak="${i}">微調整</button>
+              <button type="button" class="btn btn-primary btn-sm" data-pstart="${i}">この組で開始</button>
+            </div>
+          </div>
+        `).join('');
+        openModal(`${c.label} 自動提案`, html, `
+          <button type="button" class="btn btn-outline btn-sm" id="pManual">手動編成</button>
+          <button type="button" class="btn btn-outline btn-sm" id="pReroll">再計算</button>
+        `);
+        const body = document.getElementById('modalBody');
+        body.querySelectorAll('[data-pstart]').forEach(b => b.onclick = () => { const pr = props[+b.dataset.pstart]; startMatch(courtId, pr.teamA, pr.teamB); });
+        body.querySelectorAll('[data-ptweak]').forEach(b => b.onclick = () => { const pr = props[+b.dataset.ptweak]; openManualBuilderModal(courtId, [...pr.teamA, ...pr.teamB]); });
+        document.getElementById('pManual').onclick = () => openManualBuilderModal(courtId);
+        document.getElementById('pReroll').onclick = () => openAutoProposalModal(courtId);
+      }
+
+      function openManualBuilderModal(courtId, initSlots = [null, null, null, null]) {
+        const firstEmpty = initSlots.findIndex(x => !x);
+        ui.builder = { courtId, slots: [...initSlots], activeSlot: firstEmpty >= 0 ? firstEmpty : 0 };
+        renderManualBuilder();
+      }
+
+      function renderManualBuilder() {
+        const b = ui.builder;
+        const c = state.session.courts.find(x => x.id === b.courtId);
+        const { pairMap, vsMap } = computeTodayMaps();
+        const waiting = Object.values(state.session.participants).filter(p => p.status === 'waiting')
+          .sort((x, y) => x.matchCount - y.matchCount || y.consecutiveRests - x.consecutiveRests);
+        const chosen = new Set(b.slots.filter(Boolean));
+        const getP = id => id ? state.session.participants[id] : null;
+        const sumA = (getP(b.slots[0])?.skill || 0) + (getP(b.slots[1])?.skill || 0);
+        const sumB = (getP(b.slots[2])?.skill || 0) + (getP(b.slots[3])?.skill || 0);
+
+        const slotHtml = (idx, lbl) => {
+          const p = getP(b.slots[idx]);
+          const act = b.activeSlot === idx ? 'active-target' : '';
+          if (!p) return `<button type="button" class="slot-btn ${act}" data-slot="${idx}"><span>${lbl}</span><span style="font-size:10px;">${act ? '選択中' : 'タップ'}</span></button>`;
+          return `<button type="button" class="slot-btn ${p.gender === 'M' ? 'filled-m' : 'filled-f'} ${act}" data-slot="${idx}"><span>${escHtml(p.name)} ★${p.skill}</span><span>×</span></button>`;
+        };
+
+        const mateIdx = [1, 0, 3, 2][b.activeSlot];
+        const mateId = b.slots[mateIdx];
+        const oppIds = (b.activeSlot < 2 ? [b.slots[2], b.slots[3]] : [b.slots[0], b.slots[1]]).filter(Boolean);
+
+        const pickerHtml = waiting.filter(p => !chosen.has(p.id)).map(p => {
+          let pv = '';
+          if (mateId) {
+            const pc = pairMap[pairKey(p.id, mateId)] || 0;
+            pv += `<span class="badge ${pc === 0 ? 'badge-pv-zero' : pc === 1 ? 'badge-pv-one' : 'badge-pv-high'}">相方P:${pc}</span>`;
+          }
+          if (oppIds.length) {
+            const vc = oppIds.reduce((s, o) => s + (vsMap[pairKey(p.id, o)] || 0), 0);
+            pv += `<span class="badge ${vc === 0 ? 'badge-pv-zero' : vc === 1 ? 'badge-pv-one' : 'badge-pv-high'}">相手V:${vc}</span>`;
+          }
+          return `
+            <button type="button" class="picker-item" data-pick="${p.id}">
+              <div style="display:flex;justify-content:space-between;font-weight:800;font-size:13px;">
+                <span><span class="gender-dot ${p.gender === 'M' ? 'm' : 'f'}" style="display:inline-block;margin-right:4px;"></span>${escHtml(p.name)}</span>
+                <span class="badge badge-skill">★${p.skill}</span>
+              </div>
+              <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                <span class="badge badge-matches">${p.matchCount}戦</span>
+                ${p.consecutiveRests ? `<span class="badge badge-rest-1">${p.consecutiveRests}休</span>` : ''}
+                ${pv}
+              </div>
+            </button>
+          `;
+        }).join('') || '<div class="empty-state">待機者がいません</div>';
+
+        openModal(`${c.label} 手動編成`, `
+          <div class="builder-slots">
+            <div class="slot-team"><div class="team-col-head"><span>A</span><span>計${sumA}</span></div>${slotHtml(0, 'A-1')}${slotHtml(1, 'A-2')}</div>
+            <div class="vs-pill">VS</div>
+            <div class="slot-team"><div class="team-col-head"><span>B</span><span>計${sumB}</span></div>${slotHtml(2, 'B-1')}${slotHtml(3, 'B-2')}</div>
+          </div>
+          <div class="picker-list">${pickerHtml}</div>
+        `, `
+          <button type="button" class="btn btn-outline btn-sm" id="bAuto">自動提案</button>
+          <button type="button" class="btn btn-primary btn-sm" id="bStart" ${b.slots.every(Boolean) ? '' : 'disabled'}>試合開始</button>
+        `);
+        const body = document.getElementById('modalBody');
+        body.querySelectorAll('[data-slot]').forEach(btn => btn.onclick = () => {
+          const i = +btn.dataset.slot;
+          if (b.slots[i]) b.slots[i] = null;
+          b.activeSlot = i; renderManualBuilder();
+        });
+        body.querySelectorAll('[data-pick]').forEach(btn => btn.onclick = () => {
+          b.slots[b.activeSlot] = btn.dataset.pick;
+          const ne = b.slots.findIndex(x => !x);
+          if (ne >= 0) b.activeSlot = ne;
+          renderManualBuilder();
+        });
+        document.getElementById('bAuto').onclick = () => openAutoProposalModal(b.courtId);
+        document.getElementById('bStart').onclick = () => startMatch(b.courtId, [b.slots[0], b.slots[1]], [b.slots[2], b.slots[3]]);
+      }
+
+      function openMasterEditModal(editId = null) {
+        const t = editId ? state.master.find(x => x.id === editId) : null;
+        openModal(t ? 'メンバー編集' : '新規メンバー登録', `
+          <div class="form-grid">
+            <div><label class="field-label">名前</label><input id="emName" class="input" value="${t ? escHtml(t.name) : ''}" placeholder="例: 永井"></div>
+            <div class="form-row-2">
+              <div><label class="field-label">性別</label>
+                <select id="emGender" class="select">
+                  <option value="M" ${!t || t.gender === 'M' ? 'selected' : ''}>男性</option>
+                  <option value="F" ${t && t.gender === 'F' ? 'selected' : ''}>女性</option>
+                </select>
+              </div>
+              <div><label class="field-label">実力 (1〜10)</label>
+                <select id="emSkill" class="select">
+                  ${[1,2,3,4,5,6,7,8,9,10].map(v => `<option value="${v}" ${(t ? t.skill : 5) === v ? 'selected' : ''}>★${v}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+          </div>
+        `, `
+          <button type="button" class="btn btn-outline btn-sm" id="emCancel">キャンセル</button>
+          <button type="button" class="btn btn-primary btn-sm" id="emSave">保存</button>
+        `);
+        document.getElementById('emCancel').onclick = closeModal;
+        document.getElementById('emSave').onclick = () => {
+          const name = document.getElementById('emName').value.trim();
+          const gender = document.getElementById('emGender').value;
+          const skill = +document.getElementById('emSkill').value;
+          if (!name) { showToast('名前を入力してください', 'warn'); return; }
+          if (t) {
+            t.name = name; t.gender = gender; t.skill = skill;
+            if (state.session.participants[t.id]) { Object.assign(state.session.participants[t.id], { name, gender, skill }); }
+          } else {
+            state.master.push({ id: uid('m'), name, gender, skill });
+          }
+          saveState(); closeModal(); renderApp(); showToast('保存しました');
+        };
+      }
+
+      function openWechatRecruitModal() {
+        const ph = `第1184回練習会\n【場所】路丰羽毛球館\n【会費】85元／人\n【日時】11月29日(日)14:00～17:00\n＊1コート6名まで 、2コート(9,10)\n\n1、 永井\n2、 山中\n3、 本間(初参加)`;
+        openModal('WeChat募集文から一括取込', `
+          <div style="font-size:12px;color:var(--slate-500);margin-bottom:8px;">募集文と参加リストを貼り付けてください。開催回数・日付・会費・コート番号・参加順・(初参加)を自動抽出します。</div>
+          <textarea id="wcRaw" class="textarea" rows="10" placeholder="${escHtml(ph)}"></textarea>
+        `, `
+          <button type="button" class="btn btn-outline btn-sm" id="wcCancel">キャンセル</button>
+          <button type="button" class="btn btn-primary btn-sm" id="wcParse">解析プレビュー</button>
+        `);
+        document.getElementById('wcCancel').onclick = closeModal;
+        document.getElementById('wcParse').onclick = () => {
+          const raw = document.getElementById('wcRaw').value.trim();
+          if (!raw) { showToast('テキストを貼り付けてください', 'warn'); return; }
+          ui.parsedWechat = parseWechatRecruit(raw);
+          renderWechatRecruitPreview();
+        };
+      }
+
+      function renderWechatRecruitPreview() {
+        const p = ui.parsedWechat;
+        const rows = p.entries.map((e, i) => `
+          <div class="import-row ${!e.matchedId ? 'is-new' : ''}">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong>${i + 1}. ${escHtml(e.name)} ${!e.matchedId ? '<span class="badge badge-rest-1">未登録</span>' : ''}</strong>
+              <label style="font-size:11px;"><input type="checkbox" data-wf="${i}" ${e.isFirstTime ? 'checked' : ''}> 初参加</label>
+            </div>
+            ${!e.matchedId ? `
+              <div style="display:flex;gap:6px;margin-top:6px;align-items:center;">
+                <select class="select" style="width:auto;min-height:28px;padding:2px 6px;font-size:12px;" data-wg="${i}">
+                  <option value="M" ${e.gender === 'M' ? 'selected' : ''}>男</option><option value="F" ${e.gender === 'F' ? 'selected' : ''}>女</option>
+                </select>
+                <select class="select" style="width:auto;min-height:28px;padding:2px 6px;font-size:12px;" data-ws="${i}">
+                  ${[1,2,3,4,5,6,7,8,9,10].map(v => `<option value="${v}" ${e.skill === v ? 'selected' : ''}>★${v}</option>`).join('')}
+                </select>
+                <label style="font-size:11px;margin-left:auto;"><input type="checkbox" data-wm="${i}" ${e.addToMaster ? 'checked' : ''}> マスター登録</label>
+              </div>
+            ` : ''}
+          </div>
+        `).join('') || '<div class="empty-state">参加者が見つかりませんでした</div>';
+
+        openModal('WeChat取込プレビュー', `
+          <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;">
+            ${p.sessionNumber ? `<span class="badge badge-matches">第${p.sessionNumber}回</span>` : ''}
+            ${p.dateIso ? `<span class="badge badge-tag-good">${p.dateIso}</span>` : ''}
+            ${p.unitFee ? `<span class="badge badge-tag-good">${p.unitFee}元</span>` : ''}
+            ${p.courtCount ? `<span class="badge badge-tag-prio">${p.courtCount}面 ${p.courtLabels.join(',')}</span>` : ''}
+          </div>
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:8px;">
+            <input type="checkbox" id="wcReplace" checked> 待機中の既存チェックインを置き換える（試合中は保護）
+          </label>
+          ${rows}
+        `, `
+          <button type="button" class="btn btn-outline btn-sm" id="wcBack">戻る</button>
+          <button type="button" class="btn btn-primary btn-sm" id="wcApply">一括反映 (${p.entries.length}名)</button>
+        `);
+        const body = document.getElementById('modalBody');
+        body.querySelectorAll('[data-wf]').forEach(el => el.onchange = () => p.entries[+el.dataset.wf].isFirstTime = el.checked);
+        body.querySelectorAll('[data-wg]').forEach(el => el.onchange = () => p.entries[+el.dataset.wg].gender = el.value);
+        body.querySelectorAll('[data-ws]').forEach(el => el.onchange = () => p.entries[+el.dataset.ws].skill = +el.value);
+        body.querySelectorAll('[data-wm]').forEach(el => el.onchange = () => p.entries[+el.dataset.wm].addToMaster = el.checked);
+        document.getElementById('wcBack').onclick = openWechatRecruitModal;
+        document.getElementById('wcApply').onclick = () => {
+          pushUndo('WeChat募集文取込');
+          if (p.sessionNumber) state.accounting.sessionNumber = p.sessionNumber;
+          if (p.unitFee) state.accounting.unitFee = p.unitFee;
+          if (p.dateIso) state.accounting.date = p.dateIso;
+          if (p.courtCount) state.session.courtCount = Math.max(p.courtCount, state.session.courts.reduce((m, c, i) => c.status === 'playing' ? Math.max(m, i + 1) : m, 0));
+          p.courtLabels.forEach((lbl, i) => { if (state.session.courts[i]) state.session.courts[i].label = lbl; });
+
+          if (document.getElementById('wcReplace').checked) {
+            Object.keys(state.session.participants).forEach(id => {
+              if (state.session.participants[id].status !== 'playing') delete state.session.participants[id];
+            });
+          }
+          const initM = getMinMatchesForLateJoin();
+          p.entries.forEach(e => {
+            let pid = e.matchedId, isGuest = false;
+            if (!pid) {
+              pid = uid(e.addToMaster ? 'm' : 'g');
+              if (e.addToMaster) state.master.push({ id: pid, name: e.name, gender: e.gender, skill: e.skill });
+              else isGuest = true;
+            }
+            if (state.session.participants[pid]) {
+              state.session.participants[pid].isFirstTime = e.isFirstTime;
+              state.session.participants[pid].order = state.session.nextCheckinOrder++;
+            } else {
+              const mp = state.master.find(x => x.id === pid);
+              state.session.participants[pid] = {
+                id: pid, name: mp ? mp.name : e.name, gender: mp ? mp.gender : e.gender, skill: mp ? mp.skill : e.skill,
+                isGuest, status: 'waiting', matchCount: initM, consecutiveRests: 0, courtId: null,
+                order: state.session.nextCheckinOrder++, isFirstTime: e.isFirstTime,
+                feeType: 'normal', feeCustomAmount: null, feeNote: ''
+              };
+            }
+          });
+          saveState(); closeModal(); renderApp();
+          showToast(`${p.entries.length}名を取り込みました`);
+        };
+      }
+
+      /* ------------------------------------------------------------------------
+         Modal: Bulk Past Logs Import (Mode A: Excel Attendance / Mode B: WeChat)
+         ------------------------------------------------------------------------ */
+      function openBulkLogImportModal() {
+        const renderStep1 = () => {
+          const isExcel = ui.bulkImportMode === 'excel';
+          openModal('過去ログ一括取り込み', `
+            <div class="sub-tabs">
+              <button type="button" class="sub-tab-btn ${isExcel ? 'active' : ''}" id="modeExcel">モードA：Excel「出席管理」</button>
+              <button type="button" class="sub-tab-btn ${!isExcel ? 'active' : ''}" id="modeWechat">モードB：WeChat過去報告文</button>
+            </div>
+            ${isExcel ? `
+              <div style="font-size:12px;color:var(--slate-500);margin-bottom:8px;">
+                Excel「出席管理」シートの行（No./日付/曜日/回数/イベント/参加人数/参加者1...）をコピーして貼り付けるか、CSVファイルを選択してください。A列(No.)開始でもB列(日付)開始でも自動判別します。
+              </div>
+              <div style="margin-bottom:8px;">
+                <input type="file" id="bulkCsvFile" accept=".csv,.tsv,.txt" class="input" style="padding:5px;">
+              </div>
+              <textarea id="bulkRawText" class="textarea" rows="8" placeholder="例:\n1\t2026/1/4\t日\t1142回目\t新年\t6\t永井\t神田\t本間（初参加）"></textarea>
+            ` : `
+              <div style="font-size:12px;color:var(--slate-500);margin-bottom:8px;">
+                過去のWeChat報告文を複数回分まとめて貼り付けてください。日付・回数・参加者・(初参加)を自動抽出します。
+              </div>
+              <textarea id="bulkRawText" class="textarea" rows="9" placeholder="2026年11月22日(日)の練習(1183回目)の参加者。\n(敬称略) Judy、May、本間(初参加)... 計11人"></textarea>
+            `}
+          `, `
+            <button type="button" class="btn btn-outline btn-sm" id="bkCancel">キャンセル</button>
+            <button type="button" class="btn btn-primary btn-sm" id="bkParse">解析してプレビュー</button>
+          `);
+          document.getElementById('modeExcel').onclick = () => { ui.bulkImportMode = 'excel'; renderStep1(); };
+          document.getElementById('modeWechat').onclick = () => { ui.bulkImportMode = 'wechat'; renderStep1(); };
+          const csvEl = document.getElementById('bulkCsvFile');
+          if (csvEl) csvEl.onchange = e => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            const r = new FileReader();
+            r.onload = () => { document.getElementById('bulkRawText').value = r.result; };
+            r.readAsText(f);
+          };
+          document.getElementById('bkCancel').onclick = closeModal;
+          document.getElementById('bkParse').onclick = () => {
+            const raw = document.getElementById('bulkRawText').value.trim();
+            if (!raw) { showToast('データを入力してください', 'warn'); return; }
+            ui.parsedBulkLogs = isExcel ? parseExcelAttendance(raw) : parseWechatPastReports(raw);
+            if (!ui.parsedBulkLogs.length) { showToast('有効な練習ログが見つかりませんでした', 'warn'); return; }
+            renderStep2();
+          };
+        };
+
+        const renderStep2 = () => {
+          const logs = ui.parsedBulkLogs;
+          const dupCount = logs.filter(l => l.isDup).length;
+          const rows = logs.map(l => `
+            <div class="import-row ${l.isDup ? 'is-dup' : ''}">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                <strong>${l.date} / ${escHtml(l.sessionLabel)} ${l.eventName ? `(${escHtml(l.eventName)})` : ''}</strong>
+                <div style="display:flex;gap:4px;">
+                  ${l.isSpecial ? '<span class="badge badge-tag-prio">特別</span>' : ''}
+                  ${l.isDup ? '<span class="badge badge-rest-1">重複</span>' : '<span class="badge badge-tag-good">新規</span>'}
+                  <span class="badge badge-matches">${l.participants.length}名</span>
+                </div>
+              </div>
+              <div style="font-size:11px;color:var(--slate-500);margin-top:3px;">
+                ${l.participants.map(p => p.isFirstTime ? `${escHtml(p.name)}(初)` : escHtml(p.name)).join('、')}
+              </div>
+            </div>
+          `).join('');
+
+          openModal(`取込プレビュー (${logs.length}件)`, `
+            <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;background:var(--slate-50);padding:10px;border-radius:10px;">
+              ${dupCount > 0 ? `
+                <div style="font-size:12px;font-weight:700;">重複データ (${dupCount}件) の扱い：
+                  <select id="bkDupMode" class="select" style="margin-top:4px;">
+                    <option value="skip">重複はスキップする</option>
+                    <option value="overwrite">重複は上書きする</option>
+                  </select>
+                </div>
+              ` : ''}
+              <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;">
+                <input type="checkbox" id="bkAddMaster" checked> 未登録メンバーを参加者マスターへ自動登録する
+              </label>
+            </div>
+            ${rows}
+          `, `
+            <button type="button" class="btn btn-outline btn-sm" id="bkBack">戻る</button>
+            <button type="button" class="btn btn-primary btn-sm" id="bkApply">一括登録する</button>
+          `);
+          document.getElementById('bkBack').onclick = renderStep1;
+          document.getElementById('bkApply').onclick = () => {
+            const dupMode = document.getElementById('bkDupMode')?.value || 'skip';
+            const addMaster = document.getElementById('bkAddMaster').checked;
+            let added = 0, updated = 0;
+
+            logs.forEach(l => {
+              const exIdx = state.practiceLogs.findIndex(x => x.date === l.date && x.sessionLabel === l.sessionLabel);
+              const entry = {
+                id: exIdx >= 0 ? state.practiceLogs[exIdx].id : uid('log'),
+                date: l.date, sessionLabel: l.sessionLabel, isSpecial: l.isSpecial,
+                eventName: l.eventName, participants: l.participants.map(p => ({ ...p }))
+              };
+              if (exIdx >= 0) {
+                if (dupMode === 'overwrite') { state.practiceLogs[exIdx] = entry; updated++; }
+              } else {
+                state.practiceLogs.push(entry); added++;
+              }
+              if (addMaster) {
+                l.participants.forEach(p => {
+                  if (!state.master.some(m => m.name.trim().toLowerCase() === p.name.toLowerCase())) {
+                    state.master.push({ id: uid('m'), name: p.name, gender: 'M', skill: 5 });
+                  }
+                });
+              }
+            });
+            saveState(); closeModal(); renderApp();
+            showToast(`取込完了：新規${added}件${updated ? ` / 上書き${updated}件` : ''}`);
+          };
+        };
+        renderStep1();
+      }
+
+      /* ------------------------------------------------------------------------
+         Modal: Add / Edit Single Practice Log & Member Detail Drilldown
+         ------------------------------------------------------------------------ */
+      function openEditPracticeLogModal(logId = null) {
+        const t = logId ? state.practiceLogs.find(x => x.id === logId) : null;
+        const pText = t ? t.participants.map(p => p.isFirstTime ? `${p.name}(初参加)` : p.name).join('、') : '';
+        openModal(t ? '過去ログの編集' : '過去ログの手動追加', `
+          <div class="form-grid">
+            <div class="form-row-2">
+              <div><label class="field-label">日付</label><input type="date" id="elDate" class="input" value="${t ? t.date : getTodayIso()}"></div>
+              <div><label class="field-label">回数（例: 1184回目 / 特別）</label><input id="elSess" class="input" value="${t ? escHtml(t.sessionLabel) : ''}" placeholder="1184回目"></div>
+            </div>
+            <div class="form-row-2">
+              <div><label class="field-label">イベント名（任意）</label><input id="elEv" class="input" value="${t ? escHtml(t.eventName || '') : ''}" placeholder="忘年会・合宿など"></div>
+              <div style="display:flex;align-items:flex-end;padding-bottom:6px;">
+                <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;">
+                  <input type="checkbox" id="elSpec" ${t && t.isSpecial ? 'checked' : ''}> 特別回として扱う
+                </label>
+              </div>
+            </div>
+            <div>
+              <label class="field-label">参加者（「、」またはカンマ区切り、初参加は後ろに (初参加)）</label>
+              <textarea id="elParts" class="textarea" rows="4" placeholder="永井、神田、本間(初参加)">${escHtml(pText)}</textarea>
+            </div>
+          </div>
+        `, `
+          <button type="button" class="btn btn-outline btn-sm" id="elCancel">キャンセル</button>
+          <button type="button" class="btn btn-primary btn-sm" id="elSave">保存</button>
+        `);
+        document.getElementById('elCancel').onclick = closeModal;
+        document.getElementById('elSave').onclick = () => {
+          const date = document.getElementById('elDate').value;
+          const sessionLabel = document.getElementById('elSess').value.trim() || '通常回';
+          const eventName = document.getElementById('elEv').value.trim();
+          const isSpecial = document.getElementById('elSpec').checked;
+          const parts = document.getElementById('elParts').value.split(/[、,，\n]+/).map(parseParticipantToken).filter(Boolean);
+          if (!date || !parts.length) { showToast('日付と参加者を1名以上入力してください', 'warn'); return; }
+          if (t) { Object.assign(t, { date, sessionLabel, eventName, isSpecial, participants: parts }); }
+          else { state.practiceLogs.push({ id: uid('log'), date, sessionLabel, eventName, isSpecial, participants: parts }); }
+          saveState(); closeModal(); renderApp(); showToast('練習ログを保存しました');
+        };
+      }
+
+      function openMemberHistoryModal(memberStat) {
+        const rows = [...memberStat.sessions].reverse().map(s => `
+          <div class="list-row">
+            <div><strong>${s.date}</strong> <span class="badge badge-skill">${escHtml(s.sessionLabel)}</span> ${s.eventName ? `<span style="font-size:11px;color:var(--slate-500);">${escHtml(s.eventName)}</span>` : ''}</div>
+            ${s.isFirstTime ? '<span class="badge badge-rest-1">初参加</span>' : ''}
+          </div>
+        `).join('');
+        openModal(`${memberStat.name} さんの参加履歴 (${memberStat.count}回)`, rows || '<div class="empty-state">履歴なし</div>', `<button type="button" class="btn btn-outline btn-sm" id="mhClose">閉じる</button>`);
+        document.getElementById('mhClose').onclick = closeModal;
+      }
+
+      /* ------------------------------------------------------------------------
+         Render Tabs
+         ------------------------------------------------------------------------ */
+      function renderCourtsTab() {
+        const subTabs = `
+          <div class="sub-tabs">
+            <button type="button" class="sub-tab-btn ${ui.courtSubTab === 'live' ? 'active' : ''}" data-csub="live">リアルタイム管理</button>
+            <button type="button" class="sub-tab-btn ${ui.courtSubTab === 'matrix' ? 'active' : ''}" data-csub="matrix">本日ペア・対戦マトリクス表</button>
+          </div>
+        `;
+
+        if (ui.courtSubTab === 'matrix') {
+          const players = getOrderedParticipants();
+          const { pairMap, vsMap } = computeTodayMaps();
+          if (!players.length) return `${subTabs}<div class="card empty-state">当日参加者がいません</div>`;
+          const head = players.map(p => `<th>${escHtml(p.name)}<br><small>${p.matchCount}戦</small></th>`).join('');
+          const body = players.map(rp => `
+            <tr>
+              <td><span class="gender-dot ${rp.gender === 'M' ? 'm' : 'f'}" style="display:inline-block;margin-right:4px;"></span><strong>${escHtml(rp.name)}</strong></td>
+              ${players.map(cp => {
+                if (rp.id === cp.id) return `<td style="background:var(--slate-200);">−</td>`;
+                const pc = pairMap[pairKey(rp.id, cp.id)] || 0, vc = vsMap[pairKey(rp.id, cp.id)] || 0;
+                return `<td style="background:${pc === 0 ? '#fff' : pc === 1 ? 'var(--amber-50)' : 'var(--red-50)'};">
+                  <div style="font-weight:800;color:${pc ? 'var(--amber-700)' : 'var(--emerald-600)'};">P:${pc}</div>
+                  <div style="font-size:10px;color:var(--slate-500);">V:${vc}</div>
+                </td>`;
+              }).join('')}
+            </tr>
+          `).join('');
+          return `${subTabs}<div class="data-table-wrap"><table class="matrix-table"><thead><tr><th>名前</th>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+        }
+
+        const activeCourts = state.session.courts.slice(0, state.session.courtCount);
+        const allP = Object.values(state.session.participants);
+        const nonPlaying = allP.filter(p => p.status !== 'playing').sort((a, b) => {
+          const so = { waiting: 0, resting: 1, left: 2 };
+          return (so[a.status] - so[b.status]) || (a.matchCount - b.matchCount) || (b.consecutiveRests - a.consecutiveRests);
+        });
+        const { pairMap, vsMap } = computeTodayMaps();
+        if (ui.focusedPlayerId && (!state.session.participants[ui.focusedPlayerId] || state.session.participants[ui.focusedPlayerId].status === 'playing')) {
+          ui.focusedPlayerId = null;
+        }
+
+        const chip = pid => {
+          const p = state.session.participants[pid];
+          return p ? `<div class="player-chip ${p.gender === 'M' ? 'm' : 'f'}"><span>${escHtml(p.name)}</span><span style="font-size:11px;">★${p.skill}</span></div>` : '';
+        };
+
+        const courtsHtml = activeCourts.map(c => {
+          if (c.status === 'empty') {
+            return `
+              <div class="court-card">
+                <div class="court-card-head">
+                  <button type="button" class="court-label-btn" data-edit-court="${c.id}"><span class="court-status-dot"></span>${escHtml(c.label)} <span style="font-size:11px;opacity:0.5;">✎</span></button>
+                  <span style="font-size:11px;font-weight:700;color:var(--slate-500);">空き</span>
+                </div>
+                <div class="court-body">
+                  <div class="court-empty-actions">
+                    <button type="button" class="btn btn-primary" data-court-auto="${c.id}">⚡ 自動提案 (3案)</button>
+                    <button type="button" class="btn btn-outline" data-court-manual="${c.id}">手動編成</button>
+                  </div>
+                </div>
+              </div>
+            `;
+          }
+          const sumA = c.teamA.reduce((s, id) => s + (state.session.participants[id]?.skill || 0), 0);
+          const sumB = c.teamB.reduce((s, id) => s + (state.session.participants[id]?.skill || 0), 0);
+          return `
+            <div class="court-card playing">
+              <div class="court-card-head">
+                <button type="button" class="court-label-btn" data-edit-court="${c.id}" style="color:#fff;"><span class="court-status-dot"></span>${escHtml(c.label)} <small style="opacity:0.8;">第${c.matchSeq}試合</small></button>
+                <div class="court-timer" data-timer-start="${c.startTime || ''}">${formatDuration((Date.now() - (c.startTime || Date.now())) / 1000)}</div>
+              </div>
+              <div class="court-body">
+                <div class="matchup-box">
+                  <div class="team-col"><div class="team-col-head"><span>A</span><span>計${sumA}</span></div>${chip(c.teamA[0])}${chip(c.teamA[1])}</div>
+                  <div class="vs-pill">VS</div>
+                  <div class="team-col"><div class="team-col-head"><span>B</span><span>計${sumB}</span></div>${chip(c.teamB[0])}${chip(c.teamB[1])}</div>
+                </div>
+                <button type="button" class="btn btn-navy btn-block" data-court-end="${c.id}">試合終了（コートを空ける）</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        const focusHtml = ui.focusedPlayerId ? `
+          <div class="focus-banner">
+            <div style="font-size:12px;"><strong style="color:#6ee7b7;">${escHtml(state.session.participants[ui.focusedPlayerId].name)}</strong> との本日履歴（P:ペア / V:対戦）</div>
+            <button type="button" class="btn btn-xs" style="background:rgba(255,255,255,0.2);color:#fff;" id="btnClearFocus">解除</button>
+          </div>
+        ` : `<div style="font-size:11px;color:var(--slate-500);margin-bottom:8px;">💡 待機者カードをタップすると、他の全員との本日ペア回数(P)・対戦回数(V)が表示されます。</div>`;
+
+        const waitHtml = nonPlaying.map(p => {
+          const isF = ui.focusedPlayerId === p.id;
+          let pvRow = '';
+          if (ui.focusedPlayerId && !isF) {
+            const pc = pairMap[pairKey(ui.focusedPlayerId, p.id)] || 0;
+            const vc = vsMap[pairKey(ui.focusedPlayerId, p.id)] || 0;
+            pvRow = `<div class="pv-overlay-row"><span style="font-size:10px;color:var(--slate-500);margin-right:auto;">履歴:</span>
+              <span class="badge ${pc === 0 ? 'badge-pv-zero' : pc === 1 ? 'badge-pv-one' : 'badge-pv-high'}">P:${pc}</span>
+              <span class="badge ${vc === 0 ? 'badge-pv-zero' : vc === 1 ? 'badge-pv-one' : 'badge-pv-high'}">V:${vc}</span></div>`;
+          }
+          return `
+            <div class="wait-card ${isF ? 'focused' : ''} status-${p.status}" data-focus-id="${p.id}">
+              <div class="wait-card-top">
+                <div class="wait-name-wrap"><span class="gender-dot ${p.gender === 'M' ? 'm' : 'f'}"></span><span class="wait-name">${escHtml(p.name)}</span></div>
+                <div class="wait-badges">
+                  <span class="badge badge-skill">★${p.skill}</span>
+                  <span class="badge badge-matches">${p.matchCount}戦</span>
+                  ${p.status === 'waiting' && p.consecutiveRests > 0 ? `<span class="badge ${p.consecutiveRests >= 2 ? 'badge-rest-high' : 'badge-rest-1'}">${p.consecutiveRests}休</span>` : ''}
+                </div>
+              </div>
+              ${pvRow}
+              <div class="wait-card-bottom">
+                <span style="font-size:11px;color:var(--slate-400);">${isF ? '● 表示中' : 'タップで履歴'}</span>
+                <div class="status-seg" data-stop="1">
+                  <button type="button" class="${p.status === 'waiting' ? 'active-waiting' : ''}" data-st="waiting" data-pid="${p.id}">待機</button>
+                  <button type="button" class="${p.status === 'resting' ? 'active-resting' : ''}" data-st="resting" data-pid="${p.id}">休憩</button>
+                  <button type="button" class="${p.status === 'left' ? 'active-left' : ''}" data-st="left" data-pid="${p.id}">帰宅</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('') || '<div class="card empty-state">待機者がいません</div>';
+
+        return `${subTabs}<div class="courts-grid">${courtsHtml}</div>
+          <div class="section-header"><div class="section-title">待機者リスト <span class="count-pill">待機 ${allP.filter(x => x.status === 'waiting').length}名 / 当日計 ${allP.length}名</span></div></div>
+          ${focusHtml}<div class="waiting-grid">${waitHtml}</div>`;
+      }
+
+      function renderMembersTab() {
+        const q = ui.memberSearch.trim().toLowerCase();
+        const list = state.master.filter(m => {
+          const chk = !!state.session.participants[m.id];
+          if (ui.memberFilter === 'checkedin' && !chk) return false;
+          if (ui.memberFilter === 'unchecked' && chk) return false;
+          if (q && !m.name.toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        const rows = list.map(m => {
+          const p = state.session.participants[m.id];
+          return `
+            <div class="list-row">
+              <label style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;cursor:pointer;">
+                <input type="checkbox" class="checkbox-lg" data-chk="${m.id}" ${p ? 'checked' : ''} ${p?.status === 'playing' ? 'disabled' : ''}>
+                <span class="gender-dot ${m.gender === 'M' ? 'm' : 'f'}"></span>
+                <span style="font-weight:800;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(m.name)}</span>
+                <span class="badge badge-skill">★${m.skill}</span>
+              </label>
+              <div style="display:flex;gap:5px;">
+                <button type="button" class="btn btn-outline btn-xs" data-medit="${m.id}">編集</button>
+                <button type="button" class="btn btn-danger-outline btn-xs" data-mdel="${m.id}">削除</button>
+              </div>
+            </div>
+          `;
+        }).join('') || '<div class="empty-state">該当するメンバーがいません</div>';
+
+        return `
+          <div class="card" style="background:linear-gradient(135deg,#ecfdf5,#f0fdfa);border-color:#99f6e4;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div><div style="font-weight:800;font-size:14px;">WeChat募集文から一括取込</div><div style="font-size:11px;color:var(--navy-600);">回数・日時・会費・コート・参加順・(初参加)を自動反映</div></div>
+              <button type="button" class="btn btn-primary btn-sm" id="btnWcRecruit">貼り付けて取込</button>
+            </div>
+          </div>
+
+          <div class="card" style="background:linear-gradient(135deg,#eff6ff,#f0f9ff);border-color:#bae6fd;">
+            <div style="font-weight:800;font-size:13.5px;color:#0369a1;margin-bottom:4px;">🔄 MatchFlow メンバーマスター双方向同期</div>
+            <div style="font-size:11px;color:var(--navy-600);margin-bottom:8px;">実力は10段階（MatchFlowのレートは四捨五入してskill 1〜10へ変換）で同期します。</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;">
+              <button type="button" class="btn btn-primary btn-xs" id="btnMfPull">MatchFlowから取込</button>
+              <button type="button" class="btn btn-navy btn-xs" id="btnMfPush">MatchFlowへ反映</button>
+              <button type="button" class="btn btn-outline btn-xs" id="btnMfJsonBtn">MatchFlow JSON読込</button>
+              <input type="file" id="inpMfJsonFile" accept=".json,application/json" style="display:none;">
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="section-header">
+              <div class="section-title">参加者マスター <span class="count-pill">当日 ${Object.keys(state.session.participants).length} / 計 ${state.master.length}名</span></div>
+              <button type="button" class="btn btn-navy btn-sm" id="btnNewM">＋ 新規登録</button>
+            </div>
+            <input type="search" id="mSearch" class="input" placeholder="名前で検索（100名以上対応）..." value="${escHtml(ui.memberSearch)}" style="margin-bottom:8px;">
+            <div class="sub-tabs" style="margin-bottom:6px;">
+              <button type="button" class="sub-tab-btn ${ui.memberFilter === 'all' ? 'active' : ''}" data-mf="all">全員</button>
+              <button type="button" class="sub-tab-btn ${ui.memberFilter === 'checkedin' ? 'active' : ''}" data-mf="checkedin">当日参加</button>
+              <button type="button" class="sub-tab-btn ${ui.memberFilter === 'unchecked' ? 'active' : ''}" data-mf="unchecked">未参加</button>
+            </div>
+            <div id="mList">${rows}</div>
+          </div>
+
+          <div class="card">
+            <div class="section-header"><div class="section-title">ゲストをその場で追加</div></div>
+            <div class="form-grid">
+              <div class="form-row-2">
+                <input id="gName" class="input" placeholder="名前">
+                <div class="form-row-2">
+                  <select id="gGen" class="select"><option value="M">男</option><option value="F">女</option></select>
+                  <select id="gSki" class="select">${[1,2,3,4,5,6,7,8,9,10].map(v => `<option value="${v}" ${v === 5 ? 'selected' : ''}>★${v}</option>`).join('')}</select>
+                </div>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                <label style="font-size:12px;font-weight:700;"><input type="checkbox" id="gFirst" checked> 初参加</label>
+                <button type="button" class="btn btn-primary btn-sm" id="btnAddGuest">ゲスト追加</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderAccountingTab() {
+        const acc = state.accounting;
+        const s = computeAccounting();
+        const report = buildWechatReportText();
+
+        const pRows = s.ordered.map((p, i) => `
+          <div class="list-row">
+            <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+              <span style="font-size:11px;color:var(--slate-400);width:18px;">${i + 1}.</span>
+              <strong style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(p.name)}</strong>
+            </div>
+            <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+              <button type="button" class="first-toggle ${p.isFirstTime ? 'on' : ''}" data-tf="${p.id}">${p.isFirstTime ? '★初参加' : '初参加'}</button>
+              <select class="select" style="width:auto;min-height:28px;padding:2px 6px;font-size:11px;" data-ft="${p.id}">
+                <option value="normal" ${p.feeType === 'normal' ? 'selected' : ''}>通常(${s.unit}元)</option>
+                <option value="free" ${p.feeType === 'free' ? 'selected' : ''}>無料(0元)</option>
+                <option value="half" ${p.feeType === 'half' ? 'selected' : ''}>半額(${Math.round(s.unit / 2)}元)</option>
+                <option value="custom" ${p.feeType === 'custom' ? 'selected' : ''}>カスタム</option>
+              </select>
+              ${p.feeType === 'custom' ? `<input type="number" class="input" style="width:62px;min-height:28px;padding:2px 5px;font-size:11px;" data-fc="${p.id}" value="${p.feeCustomAmount ?? 0}">` : ''}
+            </div>
+          </div>
+        `).join('') || '<div class="empty-state">当日参加者がいません</div>';
+
+        const itRows = acc.items.map(it => `
+          <div class="list-row">
+            <div><span class="badge ${it.type === 'income' ? 'badge-tag-good' : 'badge-tag-ng'}">${it.type === 'income' ? '収入' : '支出'}</span> <strong>${escHtml(it.name)}</strong></div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <strong style="color:${it.type === 'income' ? 'var(--emerald-600)' : 'var(--red-600)'};">${it.type === 'income' ? '+' : '-'}${it.amount}元</strong>
+              <button type="button" class="btn btn-danger-outline btn-xs" data-di="${it.id}">削除</button>
+            </div>
+          </div>
+        `).join('');
+
+        return `
+          <div class="kpi-grid" style="grid-template-columns:1fr 1fr;">
+            <div class="kpi-box accent"><div class="kpi-label">今回繰越金</div><div class="kpi-val" id="accCurVal">${formatSignedYuan(s.cur)}</div></div>
+            <div class="kpi-box navy"><div class="kpi-label">コート代チャージ残高</div><div class="kpi-val" id="accChgVal">${formatSignedYuan(s.charge)}</div></div>
+          </div>
+
+          <div class="card">
+            <div class="section-header"><div class="section-title">開催・会計設定</div></div>
+            <div class="form-grid">
+              <div class="form-row-2">
+                <div><label class="field-label">日付</label><input type="date" id="accDate" class="input" value="${acc.date}"></div>
+                <div><label class="field-label">開催回数</label><input type="number" id="accNum" class="input" value="${acc.sessionNumber}"></div>
+              </div>
+              <div class="form-row-2">
+                <div><label class="field-label">イベント名（任意）</label><input id="accEv" class="input" value="${escHtml(acc.eventName || '')}" placeholder="例: 忘年会"></div>
+                <div><label class="field-label">参加費単価（元）</label><input type="number" id="accUnit" class="input" value="${acc.unitFee}"></div>
+              </div>
+              <div class="form-row-2">
+                <div><label class="field-label">前回繰越金（元）</label><input type="number" id="accPrev" class="input" value="${acc.prevBalance}"></div>
+                <div><label class="field-label">チャージ残高（元）</label><input type="number" id="accChg" class="input" value="${acc.courtChargeBalance}"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="section-header"><div class="section-title">当日参加者（チェックイン順） <span class="count-pill">${s.ordered.length}人 / +${s.totalFee}元</span></div></div>
+            ${pRows}
+          </div>
+
+          <div class="card">
+            <div class="section-header"><div class="section-title">その他 収支項目</div></div>
+            <div class="preset-chips">
+              <button type="button" class="preset-chip exp" data-pn="コートチャージ代" data-pt="expense">− コートチャージ代</button>
+              <button type="button" class="preset-chip exp" data-pn="シャトル代" data-pt="expense">− シャトル代</button>
+              <button type="button" class="preset-chip exp" data-pn="送別会記念品費用" data-pt="expense">− 送別会記念品費用</button>
+              <button type="button" class="preset-chip exp" data-pn="忘年会記念品費用" data-pt="expense">− 忘年会記念品費用</button>
+              <button type="button" class="preset-chip inc" data-pn="コート代収入" data-pt="income">＋ コート代収入</button>
+            </div>
+            <div class="form-row-2" style="margin-bottom:8px;">
+              <input id="itName" class="input" placeholder="項目名">
+              <div class="form-row-2">
+                <select id="itType" class="select"><option value="expense">支出(−)</option><option value="income">収入(＋)</option></select>
+                <input type="number" id="itAmt" class="input" placeholder="金額">
+              </div>
+            </div>
+            <button type="button" class="btn btn-navy btn-sm btn-block" id="btnAddIt" style="margin-bottom:8px;">収支項目を追加</button>
+            ${itRows}
+          </div>
+
+          <div class="card" style="border-color:var(--emerald-500);">
+            <div class="section-header"><div class="section-title">WeChat報告テキスト</div></div>
+            <div class="wechat-preview" id="wcReportPrev">${escHtml(report)}</div>
+            <div style="display:grid;gap:8px;">
+              <button type="button" class="btn btn-primary btn-block" id="btnCopyWc">WeChat用にコピー</button>
+              <button type="button" class="btn btn-outline btn-block" id="btnFinalize">今回分を確定して次回へ繰越（DB自動保存）</button>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderStatsTab() {
+        const logs = getFilteredLogs();
+        const an = computeAnalytics(logs);
+
+        const filterBar = `
+          <div class="card">
+            <div class="section-header">
+              <div class="section-title">履歴・統計（忘年会集計）</div>
+              <button type="button" class="btn btn-primary btn-sm" id="btnBulkImp">📥 過去ログ一括取込</button>
+            </div>
+            <div class="sub-tabs" style="margin-bottom:8px;">
+              <button type="button" class="sub-tab-btn ${ui.statsPeriod === '2026' ? 'active' : ''}" data-sp="2026">今年(2026)</button>
+              <button type="button" class="sub-tab-btn ${ui.statsPeriod === '2025' ? 'active' : ''}" data-sp="2025">昨年(2025)</button>
+              <button type="button" class="sub-tab-btn ${ui.statsPeriod === 'all' ? 'active' : ''}" data-sp="all">全期間</button>
+              <button type="button" class="sub-tab-btn ${ui.statsPeriod === 'custom' ? 'active' : ''}" data-sp="custom">カスタム</button>
+            </div>
+            ${ui.statsPeriod === 'custom' ? `
+              <div class="form-row-2" style="margin-bottom:8px;">
+                <div><label class="field-label">開始日</label><input type="date" id="stStart" class="input" value="${ui.statsStart}"></div>
+                <div><label class="field-label">終了日</label><input type="date" id="stEnd" class="input" value="${ui.statsEnd}"></div>
+              </div>
+            ` : ''}
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+              <label style="font-size:12px;font-weight:700;display:flex;align-items:center;gap:5px;">
+                <input type="checkbox" id="stIncSpec" ${ui.includeSpecial ? 'checked' : ''}> 特別回を含む
+              </label>
+              <div style="display:flex;gap:6px;">
+                <button type="button" class="btn btn-outline btn-xs" id="btnCopyYearEnd">忘年会まとめコピー</button>
+                <button type="button" class="btn btn-outline btn-xs" id="btnExportCsv">CSV出力</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-box"><div class="kpi-label">開催回数</div><div class="kpi-val">${an.totalSessions}回</div></div>
+            <div class="kpi-box"><div class="kpi-label">延べ参加</div><div class="kpi-val">${an.totalAttendance}人</div></div>
+            <div class="kpi-box"><div class="kpi-label">平均人数</div><div class="kpi-val">${an.avgAttendance}人</div></div>
+            <div class="kpi-box"><div class="kpi-label">新規初参加</div><div class="kpi-val">${an.firstTimers.length}名</div></div>
+          </div>
+
+          <div class="sub-tabs">
+            <button type="button" class="sub-tab-btn ${ui.statsSubTab === 'ranking' ? 'active' : ''}" data-ss="ranking">ランキング</button>
+            <button type="button" class="sub-tab-btn ${ui.statsSubTab === 'streaks' ? 'active' : ''}" data-ss="streaks">皆勤・連続</button>
+            <button type="button" class="sub-tab-btn ${ui.statsSubTab === 'firsts' ? 'active' : ''}" data-ss="firsts">初参加者</button>
+            <button type="button" class="sub-tab-btn ${ui.statsSubTab === 'monthly' ? 'active' : ''}" data-ss="monthly">月別推移</button>
+            <button type="button" class="sub-tab-btn ${ui.statsSubTab === 'logs' ? 'active' : ''}" data-ss="logs">過去ログ(${logs.length})</button>
+          </div>
+        `;
+
+        let subHtml = '';
+        if (ui.statsSubTab === 'ranking') {
+          const rows = an.ranking.map((r, i) => `
+            <tr class="clickable" data-mstat="${i}">
+              <td><strong>${r.rank}位</strong></td>
+              <td><strong>${escHtml(r.name)}</strong> ${r.isFirstInPeriod ? '<span class="badge badge-rest-1" style="font-size:10px;">初</span>' : ''}</td>
+              <td><strong>${r.count}回</strong></td>
+              <td>${r.rate}%</td>
+            </tr>
+          `).join('');
+          subHtml = `<div class="card" style="padding:0;overflow:hidden;">
+            ${rows ? `<div class="data-table-wrap" style="border:none;"><table class="data-table"><thead><tr><th>順位</th><th>名前（タップで詳細）</th><th>回数</th><th>参加率</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty-state">対象期間のデータがありません</div>'}
+          </div>`;
+        } else if (ui.statsSubTab === 'streaks') {
+          subHtml = `
+            <div class="card">
+              <div class="section-header"><div class="section-title">🏆 皆勤賞・準皆勤</div></div>
+              ${an.perfect.length ? `<div style="margin-bottom:8px;"><span class="badge badge-gold">皆勤賞 (${an.totalSessions}回)</span> <strong style="margin-left:6px;">${an.perfect.map(x => escHtml(x.name)).join('、')}</strong></div>` : '<div style="font-size:12px;color:var(--slate-500);margin-bottom:6px;">皆勤賞の該当者はいません</div>'}
+              ${an.nearPerfect.length ? `<div><span class="badge badge-tag-good">準皆勤 (${an.totalSessions - 1}回)</span> <strong style="margin-left:6px;">${an.nearPerfect.map(x => escHtml(x.name)).join('、')}</strong></div>` : ''}
+            </div>
+            <div class="card">
+              <div class="section-header"><div class="section-title">🔥 最大連続参加ランキング</div></div>
+              ${an.maxStreaks.slice(0, 10).map((s, i) => `
+                <div class="list-row">
+                  <div><strong>${i + 1}位 ${escHtml(s.name)}</strong> <span style="font-size:11px;color:var(--slate-500);">(${s.maxStart}〜${s.maxEnd})</span></div>
+                  <span class="badge badge-matches">${s.maxStreak}連続</span>
+                </div>
+              `).join('') || '<div class="empty-state">2連続以上の記録がありません</div>'}
+            </div>
+            <div class="card">
+              <div class="section-header"><div class="section-title">⚡ 現在継続中の連続参加</div></div>
+              ${an.activeStreaks.slice(0, 10).map(s => `
+                <div class="list-row"><strong>${escHtml(s.name)}</strong><span class="badge badge-tag-good">${s.curStreak}連続中</span></div>
+              `).join('') || '<div class="empty-state">現在継続中の記録はありません</div>'}
+            </div>
+          `;
+        } else if (ui.statsSubTab === 'firsts') {
+          const rows = an.firstTimers.map(f => `
+            <tr><td><strong>${escHtml(f.name)}</strong></td><td>${f.firstDate}</td><td>${escHtml(f.firstSession)}</td><td><strong>${f.count}回</strong></td></tr>
+          `).join('');
+          subHtml = `<div class="card" style="padding:0;overflow:hidden;">
+            ${rows ? `<div class="data-table-wrap" style="border:none;"><table class="data-table"><thead><tr><th>名前</th><th>初参加日</th><th>回</th><th>期間計</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty-state">期間内の新規初参加者はいません</div>'}
+          </div>`;
+        } else if (ui.statsSubTab === 'monthly') {
+          const maxP = Math.max(1, ...an.monthly.map(m => m.totalPeople));
+          const bars = an.monthly.map(m => `
+            <div class="bar-row">
+              <strong>${m.ym}</strong>
+              <div class="bar-track"><div class="bar-fill" style="width:${Math.round((m.totalPeople / maxP) * 100)}%;"></div></div>
+              <span style="text-align:right;font-weight:700;">${m.totalPeople}人(${m.sessions}回)</span>
+            </div>
+          `).join('');
+          const rows = an.monthly.map(m => `
+            <tr><td><strong>${m.ym}</strong></td><td>${m.sessions}回</td><td>${m.totalPeople}人</td><td>${(m.totalPeople / m.sessions).toFixed(1)}人</td></tr>
+          `).join('');
+          subHtml = `
+            <div class="card">
+              <div class="section-header"><div class="section-title">月別 延べ参加人数チャート</div></div>
+              ${bars ? `<div class="bar-chart">${bars}</div>` : '<div class="empty-state">データがありません</div>'}
+            </div>
+            ${rows ? `<div class="card" style="padding:0;overflow:hidden;"><div class="data-table-wrap" style="border:none;"><table class="data-table"><thead><tr><th>月</th><th>開催</th><th>延べ人数</th><th>平均</th></tr></thead><tbody>${rows}</tbody></table></div></div>` : ''}
+          `;
+        } else {
+          const rev = [...logs].reverse();
+          subHtml = `
+            <div style="margin-bottom:8px;display:flex;justify-content:flex-end;">
+              <button type="button" class="btn btn-navy btn-sm" id="btnAddLogManual">＋ 過去回を手動追加</button>
+            </div>
+            ${rev.map(l => `
+              <div class="card" style="padding:11px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+                  <div><strong>${l.date}</strong> <span class="badge badge-matches">${escHtml(l.sessionLabel)}</span> ${l.isSpecial ? '<span class="badge badge-tag-prio">特別</span>' : ''} ${l.eventName ? `<span style="font-size:11px;color:var(--slate-500);">${escHtml(l.eventName)}</span>` : ''}</div>
+                  <div style="display:flex;gap:4px;">
+                    <button type="button" class="btn btn-outline btn-xs" data-ledit="${l.id}">編集</button>
+                    <button type="button" class="btn btn-danger-outline btn-xs" data-ldel="${l.id}">削除</button>
+                  </div>
+                </div>
+                <div style="font-size:12px;color:var(--navy-700);">計${l.participants.length}人：${l.participants.map(p => p.isFirstTime ? `${escHtml(p.name)}(初)` : escHtml(p.name)).join('、')}</div>
+              </div>
+            `).join('') || '<div class="card empty-state">ログがありません</div>'}
+          `;
+        }
+
+        return `${filterBar}${subHtml}`;
+      }
+
+      function renderSettingsTab() {
+        const list = getOrderedParticipants();
+        const opts = list.map(p => `<option value="${p.id}">${escHtml(p.name)}</option>`).join('');
+        const rules = state.session.pairRules.map(r => {
+          const p1 = state.session.participants[r.p1], p2 = state.session.participants[r.p2];
+          if (!p1 || !p2) return '';
+          return `<div class="list-row">
+            <div><span class="badge ${r.type === 'ng' ? 'badge-tag-ng' : 'badge-tag-prio'}">${r.type === 'ng' ? 'NG' : '固定'}</span> <strong>${escHtml(p1.name)} × ${escHtml(p2.name)}</strong></div>
+            <button type="button" class="btn btn-danger-outline btn-xs" data-drule="${r.id}">削除</button>
+          </div>`;
+        }).join('');
+
+        return `
+          <div class="card">
+            <div class="section-header"><div class="section-title">当日限定 固定ペア／NGペア</div></div>
+            ${list.length < 2 ? '<div class="empty-state">当日参加者が2名以上必要です</div>' : `
+              <div class="form-grid" style="margin-bottom:8px;">
+                <div class="form-row-2"><select id="rP1" class="select">${opts}</select><select id="rP2" class="select">${opts}</select></div>
+                <div class="form-row-2">
+                  <select id="rType" class="select"><option value="ng">NGペア（組まない）</option><option value="priority">固定ペア（優先）</option></select>
+                  <button type="button" class="btn btn-primary btn-sm" id="btnAddRule">追加</button>
+                </div>
+              </div>
+            `}
+            ${rules}
+          </div>
+
+          <div class="card">
+            <div class="section-header"><div class="section-title">JSONバックアップ・復元</div></div>
+            <p style="font-size:12px;color:var(--slate-500);margin:0 0 8px;">マスター・会計設定・練習履歴DBすべてを保存・復元します。</p>
+            <div class="form-row-2" style="margin-bottom:8px;">
+              <button type="button" class="btn btn-navy btn-sm" id="btnExpJson">JSON保存</button>
+              <button type="button" class="btn btn-outline btn-sm" id="btnCopyJson">JSONコピー</button>
+            </div>
+            <input type="file" id="impJsonFile" accept=".json,application/json" class="input" style="padding:5px;">
+          </div>
+
+          <div class="card" style="border-color:#fecaca;">
+            <div class="section-header"><div class="section-title" style="color:var(--red-700);">リセット</div></div>
+            <div style="display:grid;gap:8px;">
+              <button type="button" class="btn btn-danger-outline" id="btnResetToday">本日の試合データのみリセット</button>
+              <button type="button" class="btn btn-danger" id="btnResetAll">全データを初期化（サンプル状態へ）</button>
+            </div>
+          </div>
+        `;
+      }
+
+      /* ------------------------------------------------------------------------
+         Event Binding
+         ------------------------------------------------------------------------ */
+      function bindTabEvents() {
+        const main = document.getElementById('appMain');
+
+        if (ui.activeTab === 'courts') {
+          main.querySelectorAll('[data-csub]').forEach(b => b.onclick = () => { ui.courtSubTab = b.dataset.csub; renderApp(); });
+          main.querySelectorAll('[data-edit-court]').forEach(b => b.onclick = () => openCourtLabelModal(+b.dataset.editCourt));
+          main.querySelectorAll('[data-court-auto]').forEach(b => b.onclick = () => openAutoProposalModal(+b.dataset.courtAuto));
+          main.querySelectorAll('[data-court-manual]').forEach(b => b.onclick = () => openManualBuilderModal(+b.dataset.courtManual));
+          main.querySelectorAll('[data-court-end]').forEach(b => b.onclick = () => finishMatch(+b.dataset.courtEnd));
+          const cf = document.getElementById('btnClearFocus');
+          if (cf) cf.onclick = () => { ui.focusedPlayerId = null; renderApp(); };
+          main.querySelectorAll('[data-focus-id]').forEach(c => c.onclick = e => {
+            if (e.target.closest('[data-stop]')) return;
+            ui.focusedPlayerId = ui.focusedPlayerId === c.dataset.focusId ? null : c.dataset.focusId;
+            renderApp();
+          });
+          main.querySelectorAll('[data-st]').forEach(b => b.onclick = e => {
+            e.stopPropagation();
+            const p = state.session.participants[b.dataset.pid];
+            if (!p || p.status === 'playing') return;
+            pushUndo(`${p.name}ステータス変更`);
+            p.status = b.dataset.st;
+            saveState(); renderApp();
+          });
+        }
+
+        if (ui.activeTab === 'members') {
+          document.getElementById('btnWcRecruit').onclick = openWechatRecruitModal;
+          document.getElementById('btnMfPull').onclick = syncFromMatchFlowLocal;
+          document.getElementById('btnMfPush').onclick = pushToMatchFlowLocal;
+          document.getElementById('btnMfJsonBtn').onclick = () => document.getElementById('inpMfJsonFile').click();
+          document.getElementById('inpMfJsonFile').onchange = e => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            const r = new FileReader();
+            r.onload = () => {
+              try { importMembersFromMatchFlowData(JSON.parse(r.result)); }
+              catch { showToast('JSON形式が正しくありません', 'error'); }
+            };
+            r.readAsText(f); e.target.value = '';
+          };
+          document.getElementById('btnNewM').onclick = () => openMasterEditModal(null);
+          document.getElementById('mSearch').oninput = e => { ui.memberSearch = e.target.value; renderApp(); document.getElementById('mSearch').focus(); };
+          main.querySelectorAll('[data-mf]').forEach(b => b.onclick = () => { ui.memberFilter = b.dataset.mf; renderApp(); });
+          main.querySelectorAll('[data-chk]').forEach(cb => cb.onchange = () => checkInMaster(cb.dataset.chk, cb.checked));
+          main.querySelectorAll('[data-medit]').forEach(b => b.onclick = () => openMasterEditModal(b.dataset.medit));
+          main.querySelectorAll('[data-mdel]').forEach(b => b.onclick = () => {
+            const id = b.dataset.mdel;
+            if (state.session.participants[id]?.status === 'playing') { showToast('試合中は削除できません', 'warn'); return; }
+            openConfirmModal('メンバー削除', 'マスターから削除しますか？', '削除', () => {
+              state.master = state.master.filter(x => x.id !== id);
+              delete state.session.participants[id];
+              saveState(); renderApp();
+            }, true);
+          });
+          document.getElementById('btnAddGuest').onclick = () => {
+            const name = document.getElementById('gName').value.trim();
+            if (!name) { showToast('名前を入力してください', 'warn'); return; }
+            pushUndo(`ゲスト${name}追加`);
+            const id = uid('g');
+            state.session.participants[id] = {
+              id, name, gender: document.getElementById('gGen').value, skill: +document.getElementById('gSki').value,
+              isGuest: true, status: 'waiting', matchCount: getMinMatchesForLateJoin(), consecutiveRests: 0,
+              courtId: null, order: state.session.nextCheckinOrder++, isFirstTime: document.getElementById('gFirst').checked,
+              feeType: 'normal', feeCustomAmount: null, feeNote: ''
+            };
+            saveState(); renderApp(); showToast(`${name}さんを追加しました`);
+          };
+        }
+
+        if (ui.activeTab === 'accounting') {
+          const liveUpdate = () => {
+            saveState();
+            const s = computeAccounting();
+            const c = document.getElementById('accCurVal'); if (c) c.textContent = formatSignedYuan(s.cur);
+            const g = document.getElementById('accChgVal'); if (g) g.textContent = formatSignedYuan(s.charge);
+            const p = document.getElementById('wcReportPrev'); if (p) p.textContent = buildWechatReportText();
+          };
+          document.getElementById('accDate').onchange = e => { state.accounting.date = e.target.value; liveUpdate(); };
+          document.getElementById('accNum').oninput = e => { state.accounting.sessionNumber = +e.target.value || 1; liveUpdate(); };
+          document.getElementById('accEv').oninput = e => { state.accounting.eventName = e.target.value; liveUpdate(); };
+          document.getElementById('accUnit').oninput = e => { state.accounting.unitFee = Math.max(0, +e.target.value || 0); liveUpdate(); };
+          document.getElementById('accPrev').oninput = e => { state.accounting.prevBalance = +e.target.value || 0; liveUpdate(); };
+          document.getElementById('accChg').oninput = e => { state.accounting.courtChargeBalance = +e.target.value || 0; liveUpdate(); };
+
+          main.querySelectorAll('[data-tf]').forEach(b => b.onclick = () => {
+            const p = state.session.participants[b.dataset.tf];
+            if (p) { p.isFirstTime = !p.isFirstTime; saveState(); renderApp(); }
+          });
+          main.querySelectorAll('[data-ft]').forEach(sel => sel.onchange = () => {
+            const p = state.session.participants[sel.dataset.ft];
+            if (p) { p.feeType = sel.value; saveState(); renderApp(); }
+          });
+          main.querySelectorAll('[data-fc]').forEach(inp => inp.oninput = () => {
+            const p = state.session.participants[inp.dataset.fc];
+            if (p) { p.feeCustomAmount = Math.max(0, +inp.value || 0); liveUpdate(); }
+          });
+          main.querySelectorAll('[data-pn]').forEach(b => b.onclick = () => {
+            document.getElementById('itName').value = b.dataset.pn;
+            document.getElementById('itType').value = b.dataset.pt;
+            document.getElementById('itAmt').focus();
+          });
+          document.getElementById('btnAddIt').onclick = () => {
+            const name = document.getElementById('itName').value.trim();
+            const type = document.getElementById('itType').value;
+            const amount = Math.max(0, +document.getElementById('itAmt').value || 0);
+            if (!name || amount <= 0) { showToast('項目名と金額を入力してください', 'warn'); return; }
+            state.accounting.items.push({ id: uid('it'), name, type, amount });
+            saveState(); renderApp();
+          };
+          main.querySelectorAll('[data-di]').forEach(b => b.onclick = () => {
+            state.accounting.items = state.accounting.items.filter(x => x.id !== b.dataset.di);
+            saveState(); renderApp();
+          });
+          document.getElementById('btnCopyWc').onclick = () => copyToClipboard(buildWechatReportText(), 'WeChat報告テキストをコピーしました');
+          document.getElementById('btnFinalize').onclick = () => {
+            const s = computeAccounting();
+            openConfirmModal('確定して次回へ繰越', `第${state.accounting.sessionNumber}回を「履歴・統計DB」へ保存し、繰越金(${formatSignedYuan(s.cur)})と回数(${state.accounting.sessionNumber + 1}回目)を次回へ引き継ぎます。`, '確定する', () => {
+              state.practiceLogs.push({
+                id: uid('log'),
+                date: state.accounting.date,
+                sessionLabel: `${state.accounting.sessionNumber}回目`,
+                isSpecial: false,
+                eventName: state.accounting.eventName || '',
+                participants: s.ordered.map(p => ({ name: p.name, isFirstTime: !!p.isFirstTime }))
+              });
+              state.accounting.prevBalance = s.cur;
+              state.accounting.sessionNumber += 1;
+              state.accounting.eventName = '';
+              state.accounting.items = [];
+              saveState(); renderApp();
+              showToast('DBに保存し、次回へ繰り越しました');
+            });
+          };
+        }
+
+        if (ui.activeTab === 'stats') {
+          const logs = getFilteredLogs();
+          const an = computeAnalytics(logs);
+          document.getElementById('btnBulkImp').onclick = openBulkLogImportModal;
+          main.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { ui.statsPeriod = b.dataset.sp; renderApp(); });
+          main.querySelectorAll('[data-ss]').forEach(b => b.onclick = () => { ui.statsSubTab = b.dataset.ss; renderApp(); });
+          const stS = document.getElementById('stStart'); if (stS) stS.onchange = () => { ui.statsStart = stS.value; renderApp(); };
+          const stE = document.getElementById('stEnd'); if (stE) stE.onchange = () => { ui.statsEnd = stE.value; renderApp(); };
+          document.getElementById('stIncSpec').onchange = e => { ui.includeSpecial = e.target.checked; renderApp(); };
+          document.getElementById('btnCopyYearEnd').onclick = () => copyToClipboard(buildYearEndSummaryText(logs, an), '忘年会まとめテキストをコピーしました');
+          document.getElementById('btnExportCsv').onclick = () => exportAnalyticsCsv(an);
+
+          main.querySelectorAll('[data-mstat]').forEach(tr => tr.onclick = () => openMemberHistoryModal(an.ranking[+tr.dataset.mstat]));
+          const addBtn = document.getElementById('btnAddLogManual');
+          if (addBtn) addBtn.onclick = () => openEditPracticeLogModal(null);
+          main.querySelectorAll('[data-ledit]').forEach(b => b.onclick = () => openEditPracticeLogModal(b.dataset.ledit));
+          main.querySelectorAll('[data-ldel]').forEach(b => b.onclick = () => {
+            openConfirmModal('ログ削除', 'この開催回を削除しますか？', '削除', () => {
+              state.practiceLogs = state.practiceLogs.filter(x => x.id !== b.dataset.ldel);
+              saveState(); renderApp();
+            }, true);
+          });
+        }
+
+        if (ui.activeTab === 'settings') {
+          const addR = document.getElementById('btnAddRule');
+          if (addR) addR.onclick = () => {
+            const p1 = document.getElementById('rP1').value, p2 = document.getElementById('rP2').value, type = document.getElementById('rType').value;
+            if (p1 === p2) { showToast('異なる2名を選んでください', 'warn'); return; }
+            pushUndo('ペアルール追加');
+            const k = pairKey(p1, p2);
+            const idx = state.session.pairRules.findIndex(r => pairKey(r.p1, r.p2) === k);
+            if (idx >= 0) state.session.pairRules[idx].type = type;
+            else state.session.pairRules.push({ id: uid('r'), p1, p2, type });
+            saveState(); renderApp();
+          };
+          main.querySelectorAll('[data-drule]').forEach(b => b.onclick = () => {
+            pushUndo('ペアルール削除');
+            state.session.pairRules = state.session.pairRules.filter(r => r.id !== b.dataset.drule);
+            saveState(); renderApp();
+          });
+          document.getElementById('btnExpJson').onclick = () => downloadFile(JSON.stringify(state, null, 2), `courtflow_backup_${getTodayIso().replace(/-/g, '')}.json`, 'application/json');
+          document.getElementById('btnCopyJson').onclick = () => copyToClipboard(JSON.stringify(state), 'JSONをコピーしました');
+          document.getElementById('impJsonFile').onchange = e => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            const r = new FileReader();
+            r.onload = () => {
+              try {
+                const parsed = JSON.parse(r.result);
+                if (!parsed || !Array.isArray(parsed.master)) throw new Error();
+                openConfirmModal('JSON復元', '現在のデータを上書きして復元しますか？', '復元する', () => {
+                  state = parsed; undoStack = []; saveState(); renderApp(); showToast('復元しました');
+                });
+              } catch { showToast('JSON形式が正しくありません', 'error'); }
+            };
+            r.readAsText(f); e.target.value = '';
+          };
+          document.getElementById('btnResetToday').onclick = () => openConfirmModal('本日試合リセット', '本日の試合数・履歴・コート状態をリセットします（マスター・会計・過去ログDBは保持）。', 'リセット', () => {
+            pushUndo('本日試合リセット');
+            Object.values(state.session.participants).forEach(p => { p.status = 'waiting'; p.matchCount = 0; p.consecutiveRests = 0; p.courtId = null; });
+            state.session.courts.forEach(c => { c.status = 'empty'; c.teamA = []; c.teamB = []; c.startTime = null; c.matchSeq = null; });
+            state.session.history = []; state.session.pairRules = []; state.session.nextMatchSeq = 1;
+            saveState(); renderApp(); showToast('本日の試合データをリセットしました');
+          }, true);
+          document.getElementById('btnResetAll').onclick = () => openConfirmModal('全データ初期化', 'すべてのデータを削除し初期サンプル状態に戻します。', '初期化', () => {
+            state = createFreshState(); undoStack = []; saveState(); renderApp(); showToast('初期化しました');
+          }, true);
+        }
+      }
+
+      /* ------------------------------------------------------------------------
+         Core Render & Bootstrap
+         ------------------------------------------------------------------------ */
+      function updateHeaderUI() {
+        document.getElementById('headerCourtCount').textContent = `${state.session.courtCount}面`;
+        document.getElementById('btnCourtMinus').disabled = state.session.courtCount <= 1;
+        document.getElementById('btnCourtPlus').disabled = state.session.courtCount >= 8;
+        document.getElementById('btnUndo').disabled = undoStack.length === 0;
+        document.getElementById('undoCountBadge').textContent = String(undoStack.length);
+      }
+
+      function renderApp() {
+        updateHeaderUI();
+        document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.tab === ui.activeTab));
+        const main = document.getElementById('appMain');
+        if (ui.activeTab === 'courts') main.innerHTML = renderCourtsTab();
+        else if (ui.activeTab === 'members') main.innerHTML = renderMembersTab();
+        else if (ui.activeTab === 'accounting') main.innerHTML = renderAccountingTab();
+        else if (ui.activeTab === 'stats') main.innerHTML = renderStatsTab();
+        else main.innerHTML = renderSettingsTab();
+        bindTabEvents();
+      }
+
+      loadState();
+      document.getElementById('btnCourtMinus').onclick = () => changeCourtCount(-1);
+      document.getElementById('btnCourtPlus').onclick = () => changeCourtCount(1);
+      document.getElementById('btnUndo').onclick = performUndo;
+      document.querySelectorAll('.nav-item').forEach(b => b.onclick = () => { ui.activeTab = b.dataset.tab; renderApp(); window.scrollTo(0, 0); });
+      document.getElementById('modalCloseBtn').onclick = closeModal;
+      document.getElementById('modalBackdrop').onclick = e => { if (e.target.id === 'modalBackdrop') closeModal(); };
+      renderApp();
+      setInterval(() => {
+        if (ui.activeTab === 'courts' && ui.courtSubTab === 'live') {
+          document.querySelectorAll('[data-timer-start]').forEach(el => {
+            const st = +el.dataset.timerStart;
+            if (st > 0) el.textContent = formatDuration((Date.now() - st) / 1000);
+          });
+        }
+      }, 1000);
+    })();
+  </script>
+</body>
+</html>
