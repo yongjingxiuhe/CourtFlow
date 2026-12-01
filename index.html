@@ -418,6 +418,13 @@
       display: flex; align-items: center; justify-content: space-between;
       gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--slate-100);
     }
+    .member-name-col {
+      display: flex; flex-direction: column; min-width: 0; line-height: 1.25;
+    }
+    .member-reading-sub {
+      font-size: 11px; color: var(--teal-700); font-weight: 600;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
     .list-row:last-child { border-bottom: none; }
     .checkbox-lg { width: 20px; height: 20px; accent-color: var(--emerald-600); flex-shrink: 0; }
 
@@ -741,12 +748,12 @@
       }
 
       function createFreshState() {
-        const master = SAMPLE_MASTER.map(p => ({ ...p }));
+        const master = SAMPLE_MASTER.map(p => ({ reading: '', ...p }));
         const participants = {};
         let order = 1;
         master.forEach(p => {
           participants[p.id] = {
-            id: p.id, name: p.name, gender: p.gender, skill: p.skill, isGuest: false,
+            id: p.id, name: p.name, gender: p.gender, skill: p.skill, reading: p.reading || '', isGuest: false,
             status: 'waiting', matchCount: 0, consecutiveRests: 0, courtId: null,
             order: order++, isFirstTime: p.name === 'Wilson',
             feeType: 'normal', feeCustomAmount: null, feeNote: ''
@@ -785,6 +792,15 @@
           if (!Array.isArray(parsed.practiceLogs)) parsed.practiceLogs = [];
           if (!parsed.accounting) parsed.accounting = createFreshState().accounting;
           if (!Array.isArray(parsed.accounting.items)) parsed.accounting.items = [];
+          parsed.master.forEach(m => { if (typeof m.reading !== 'string') m.reading = ''; });
+          if (parsed.session && parsed.session.participants) {
+            Object.values(parsed.session.participants).forEach(p => {
+              if (typeof p.reading !== 'string') {
+                const mm = parsed.master.find(x => x.id === p.id);
+                p.reading = mm ? (mm.reading || '') : '';
+              }
+            });
+          }
           state = parsed;
         } catch (e) {
           state = createFreshState();
@@ -986,7 +1002,7 @@
           pushUndo(`${m.name}チェックイン`);
           const initM = getMinMatchesForLateJoin();
           state.session.participants[masterId] = {
-            id: m.id, name: m.name, gender: m.gender, skill: m.skill, isGuest: false,
+            id: m.id, name: m.name, gender: m.gender, skill: m.skill, reading: m.reading || '', isGuest: false,
             status: 'waiting', matchCount: initM, consecutiveRests: 0, courtId: null,
             order: state.session.nextCheckinOrder++, isFirstTime: false,
             feeType: 'normal', feeCustomAmount: null, feeNote: ''
@@ -1341,9 +1357,17 @@
 
 
       /* ------------------------------------------------------------------------
-         MatchFlow Bi-directional Member Master Sync (skill 1-10 <-> rating)
+         MatchFlow Bi-directional Member Master Sync (skill 1-10 <-> rating, reading)
          ------------------------------------------------------------------------ */
-      const MATCHFLOW_STORAGE_KEY = 'badminton_allinone_v10';
+      const MATCHFLOW_STORAGE_KEYS = ['badminton_allinone_v11', 'badminton_allinone_v10'];
+
+      function findMatchFlowStorageEntry() {
+        for (const key of MATCHFLOW_STORAGE_KEYS) {
+          const raw = localStorage.getItem(key);
+          if (raw) return { key, raw };
+        }
+        return null;
+      }
 
       function clampSkill10(val) {
         const n = Math.round(Number(val));
@@ -1397,7 +1421,8 @@
         }
         const curRatings = computeMatchFlowCurrentRatings(mfState);
         const genders = mfState.memberGenders || {};
-        let added = 0, updated = 0;
+        const readings = mfState.memberReadings || {};
+        let added = 0, updated = 0, readingSynced = 0;
 
         mfState.memberMaster.forEach(rawName => {
           const name = String(rawName || '').trim();
@@ -1405,33 +1430,40 @@
           const key = name.toLowerCase();
           const mfGender = genders[name] === 'F' ? 'F' : (genders[name] === 'M' ? 'M' : null);
           const mfSkill = clampSkill10(curRatings[name] ?? 5.0);
+          const mfReading = typeof readings[name] === 'string' ? readings[name].trim() : '';
           const ex = state.master.find(m => m.name.trim().toLowerCase() === key);
           if (ex) {
             if (mfGender) ex.gender = mfGender;
             ex.skill = mfSkill;
+            if (mfReading) {
+              ex.reading = mfReading;
+              readingSynced++;
+            }
             if (state.session.participants[ex.id]) {
               state.session.participants[ex.id].gender = ex.gender;
               state.session.participants[ex.id].skill = ex.skill;
+              state.session.participants[ex.id].reading = ex.reading || '';
             }
             updated++;
           } else {
-            state.master.push({ id: uid('m'), name, gender: mfGender || 'M', skill: mfSkill });
+            state.master.push({ id: uid('m'), name, gender: mfGender || 'M', skill: mfSkill, reading: mfReading });
+            if (mfReading) readingSynced++;
             added++;
           }
         });
         saveState();
         renderApp();
-        showToast(`MatchFlowから同期完了（新規${added}名・更新${updated}名）`);
+        showToast(`MatchFlowから同期完了（新規${added}名・更新${updated}名・読み${readingSynced}件）`);
       }
 
       function syncFromMatchFlowLocal() {
         try {
-          const raw = localStorage.getItem(MATCHFLOW_STORAGE_KEY);
-          if (!raw) {
+          const found = findMatchFlowStorageEntry();
+          if (!found) {
             showToast('同じブラウザ内にMatchFlowのデータが見つかりません（JSON読込をお試しください）', 'warn');
             return;
           }
-          importMembersFromMatchFlowData(JSON.parse(raw));
+          importMembersFromMatchFlowData(JSON.parse(found.raw));
         } catch (e) {
           showToast('MatchFlowデータの読み込みに失敗しました', 'error');
         }
@@ -1439,33 +1471,43 @@
 
       function pushToMatchFlowLocal() {
         try {
-          const raw = localStorage.getItem(MATCHFLOW_STORAGE_KEY);
-          if (!raw) {
+          const found = findMatchFlowStorageEntry();
+          if (!found) {
             showToast('同じブラウザ内にMatchFlowのデータが見つかりません（先にMatchFlowを一度開いてください）', 'warn');
             return;
           }
-          const mfState = JSON.parse(raw);
+          const mfState = JSON.parse(found.raw);
           if (!Array.isArray(mfState.memberMaster)) mfState.memberMaster = [];
           if (!mfState.memberGenders) mfState.memberGenders = {};
+          if (!mfState.memberReadings || typeof mfState.memberReadings !== 'object') mfState.memberReadings = {};
           if (!mfState.initialRatings) mfState.initialRatings = {};
 
-          let added = 0, updated = 0;
+          let added = 0, updated = 0, readingSynced = 0;
           state.master.forEach(m => {
             const name = String(m.name || '').trim();
             if (!name) return;
+            const rd = typeof m.reading === 'string' ? m.reading.trim() : '';
             const exName = mfState.memberMaster.find(n => n.trim().toLowerCase() === name.toLowerCase());
             if (exName) {
               if (m.gender === 'M' || m.gender === 'F') mfState.memberGenders[exName] = m.gender;
+              if (rd) {
+                mfState.memberReadings[exName] = rd;
+                readingSynced++;
+              }
               updated++;
             } else {
               mfState.memberMaster.push(name);
               if (m.gender === 'M' || m.gender === 'F') mfState.memberGenders[name] = m.gender;
+              if (rd) {
+                mfState.memberReadings[name] = rd;
+                readingSynced++;
+              }
               mfState.initialRatings[name] = clampSkill10(m.skill);
               added++;
             }
           });
-          localStorage.setItem(MATCHFLOW_STORAGE_KEY, JSON.stringify(mfState));
-          showToast(`MatchFlowへ反映完了（新規${added}名・性別更新${updated}名 / 既存レート保護）`);
+          localStorage.setItem(found.key, JSON.stringify(mfState));
+          showToast(`MatchFlowへ反映完了（新規${added}名・更新${updated}名・読み${readingSynced}件 / 既存レート保護）`);
         } catch (e) {
           showToast('MatchFlowへの反映に失敗しました', 'error');
         }
@@ -1640,6 +1682,7 @@
         openModal(t ? 'メンバー編集' : '新規メンバー登録', `
           <div class="form-grid">
             <div><label class="field-label">名前</label><input id="emName" class="input" value="${t ? escHtml(t.name) : ''}" placeholder="例: 永井"></div>
+            <div><label class="field-label">読み（音声用・任意）</label><input id="emReading" class="input" value="${t ? escHtml(t.reading || '') : ''}" placeholder="例: ながい（未入力なら名前をそのまま使用）"></div>
             <div class="form-row-2">
               <div><label class="field-label">性別</label>
                 <select id="emGender" class="select">
@@ -1661,14 +1704,15 @@
         document.getElementById('emCancel').onclick = closeModal;
         document.getElementById('emSave').onclick = () => {
           const name = document.getElementById('emName').value.trim();
+          const reading = document.getElementById('emReading').value.trim();
           const gender = document.getElementById('emGender').value;
           const skill = +document.getElementById('emSkill').value;
           if (!name) { showToast('名前を入力してください', 'warn'); return; }
           if (t) {
-            t.name = name; t.gender = gender; t.skill = skill;
-            if (state.session.participants[t.id]) { Object.assign(state.session.participants[t.id], { name, gender, skill }); }
+            t.name = name; t.reading = reading; t.gender = gender; t.skill = skill;
+            if (state.session.participants[t.id]) { Object.assign(state.session.participants[t.id], { name, reading, gender, skill }); }
           } else {
-            state.master.push({ id: uid('m'), name, gender, skill });
+            state.master.push({ id: uid('m'), name, reading, gender, skill });
           }
           saveState(); closeModal(); renderApp(); showToast('保存しました');
         };
@@ -1753,7 +1797,7 @@
             let pid = e.matchedId, isGuest = false;
             if (!pid) {
               pid = uid(e.addToMaster ? 'm' : 'g');
-              if (e.addToMaster) state.master.push({ id: pid, name: e.name, gender: e.gender, skill: e.skill });
+              if (e.addToMaster) state.master.push({ id: pid, name: e.name, reading: '', gender: e.gender, skill: e.skill });
               else isGuest = true;
             }
             if (state.session.participants[pid]) {
@@ -1762,7 +1806,7 @@
             } else {
               const mp = state.master.find(x => x.id === pid);
               state.session.participants[pid] = {
-                id: pid, name: mp ? mp.name : e.name, gender: mp ? mp.gender : e.gender, skill: mp ? mp.skill : e.skill,
+                id: pid, name: mp ? mp.name : e.name, reading: mp ? (mp.reading || '') : '', gender: mp ? mp.gender : e.gender, skill: mp ? mp.skill : e.skill,
                 isGuest, status: 'waiting', matchCount: initM, consecutiveRests: 0, courtId: null,
                 order: state.session.nextCheckinOrder++, isFirstTime: e.isFirstTime,
                 feeType: 'normal', feeCustomAmount: null, feeNote: ''
@@ -1882,7 +1926,7 @@
               if (addMaster) {
                 l.participants.forEach(p => {
                   if (!state.master.some(m => m.name.trim().toLowerCase() === p.name.toLowerCase())) {
-                    state.master.push({ id: uid('m'), name: p.name, gender: 'M', skill: 5 });
+                    state.master.push({ id: uid('m'), name: p.name, reading: '', gender: 'M', skill: 5 });
                   }
                 });
               }
@@ -2084,18 +2128,22 @@
           const chk = !!state.session.participants[m.id];
           if (ui.memberFilter === 'checkedin' && !chk) return false;
           if (ui.memberFilter === 'unchecked' && chk) return false;
-          if (q && !m.name.toLowerCase().includes(q)) return false;
+          if (q && !m.name.toLowerCase().includes(q) && !(m.reading || '').toLowerCase().includes(q)) return false;
           return true;
         });
 
         const rows = list.map(m => {
           const p = state.session.participants[m.id];
+          const rdHtml = m.reading ? `<span class="member-reading-sub">🔊 ${escHtml(m.reading)}</span>` : '';
           return `
             <div class="list-row">
               <label style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;cursor:pointer;">
                 <input type="checkbox" class="checkbox-lg" data-chk="${m.id}" ${p ? 'checked' : ''} ${p?.status === 'playing' ? 'disabled' : ''}>
                 <span class="gender-dot ${m.gender === 'M' ? 'm' : 'f'}"></span>
-                <span style="font-weight:800;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(m.name)}</span>
+                <span class="member-name-col">
+                  <span style="font-weight:800;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(m.name)}</span>
+                  ${rdHtml}
+                </span>
                 <span class="badge badge-skill">★${m.skill}</span>
               </label>
               <div style="display:flex;gap:5px;">
@@ -2116,7 +2164,7 @@
 
           <div class="card" style="background:linear-gradient(135deg,#eff6ff,#f0f9ff);border-color:#bae6fd;">
             <div style="font-weight:800;font-size:13.5px;color:#0369a1;margin-bottom:4px;">🔄 MatchFlow メンバーマスター双方向同期</div>
-            <div style="font-size:11px;color:var(--navy-600);margin-bottom:8px;">実力は10段階（MatchFlowのレートは四捨五入してskill 1〜10へ変換）で同期します。</div>
+            <div style="font-size:11px;color:var(--navy-600);margin-bottom:8px;">実力(1〜10)・性別・読み（音声用）を双方向同期します（MatchFlowのレートは四捨五入してskill 1〜10へ変換）。</div>
             <div style="display:flex;flex-wrap:wrap;gap:6px;">
               <button type="button" class="btn btn-primary btn-xs" id="btnMfPull">MatchFlowから取込</button>
               <button type="button" class="btn btn-navy btn-xs" id="btnMfPush">MatchFlowへ反映</button>
@@ -2130,7 +2178,7 @@
               <div class="section-title">参加者マスター <span class="count-pill">当日 ${Object.keys(state.session.participants).length} / 計 ${state.master.length}名</span></div>
               <button type="button" class="btn btn-navy btn-sm" id="btnNewM">＋ 新規登録</button>
             </div>
-            <input type="search" id="mSearch" class="input" placeholder="名前で検索（100名以上対応）..." value="${escHtml(ui.memberSearch)}" style="margin-bottom:8px;">
+            <input type="search" id="mSearch" class="input" placeholder="名前・読み（音声用）で検索（100名以上対応）..." value="${escHtml(ui.memberSearch)}" style="margin-bottom:8px;">
             <div class="sub-tabs" style="margin-bottom:6px;">
               <button type="button" class="sub-tab-btn ${ui.memberFilter === 'all' ? 'active' : ''}" data-mf="all">全員</button>
               <button type="button" class="sub-tab-btn ${ui.memberFilter === 'checkedin' ? 'active' : ''}" data-mf="checkedin">当日参加</button>
@@ -2498,7 +2546,7 @@
             pushUndo(`ゲスト${name}追加`);
             const id = uid('g');
             state.session.participants[id] = {
-              id, name, gender: document.getElementById('gGen').value, skill: +document.getElementById('gSki').value,
+              id, name, reading: '', gender: document.getElementById('gGen').value, skill: +document.getElementById('gSki').value,
               isGuest: true, status: 'waiting', matchCount: getMinMatchesForLateJoin(), consecutiveRests: 0,
               courtId: null, order: state.session.nextCheckinOrder++, isFirstTime: document.getElementById('gFirst').checked,
               feeType: 'normal', feeCustomAmount: null, feeNote: ''
