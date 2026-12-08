@@ -462,9 +462,17 @@
     }
     .court-playing-actions {
       display: grid;
-      grid-template-columns: auto auto 1fr;
+      grid-template-columns: auto auto auto 1fr;
       gap: 6px;
       align-items: stretch;
+    }
+    @media (max-width: 400px) {
+      .court-playing-actions {
+        grid-template-columns: auto auto 1fr;
+      }
+      .court-playing-actions [data-court-end] {
+        grid-column: 1 / -1;
+      }
     }
     .btn-speak-icon {
       min-width: 40px;
@@ -579,6 +587,60 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+
+    .collapsible-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      cursor: pointer;
+      user-select: none;
+      margin-bottom: 10px;
+      padding: 2px 0;
+    }
+    .collapsible-head.collapsed {
+      margin-bottom: 0;
+    }
+    .collapse-chevron {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: var(--slate-100);
+      border: 1px solid var(--slate-200);
+      color: var(--navy-700);
+      font-size: 10px;
+      flex-shrink: 0;
+    }
+    .acc-charge-calc-box {
+      background: var(--slate-50);
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius-md);
+      padding: 10px;
+      margin-top: 2px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .acc-charge-calc-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .acc-charge-summary {
+      background: var(--white);
+      border: 1px dashed var(--slate-300);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 11.5px;
+      color: var(--navy-700);
+      line-height: 1.5;
     }
 
     .timeline-card {
@@ -845,6 +907,7 @@
         courtOps: null,
         memberFilter: 'all',      // 'all' | 'checkedin' | 'unchecked'
         memberSearch: '',
+        accParticipantsCollapsed: false,
         statsPeriod: '2026',      // '2026' | '2025' | 'all' | 'custom'
         statsStart: '2026-01-01',
         statsEnd: '2026-12-31',
@@ -963,7 +1026,7 @@
       }
 
       function createDefaultSettings() {
-        return { warnMinutes: 12, alertMinutes: 15, showNextPreview: true };
+        return { warnMinutes: 12, alertMinutes: 15, showNextPreview: true, matchFlowUrl: '' };
       }
 
       function createFreshState() {
@@ -996,6 +1059,12 @@
             unitFee: 85,
             prevBalance: 4930,
             courtChargeBalance: 2339,
+            courtChargePrev: 2339,
+            courtHourlyRate: 0,
+            courtHours: 2,
+            courtCalcCount: 2,
+            courtChargeAutoCalc: true,
+            courtChargeManualAdj: 0,
             items: []
           },
           practiceLogs: SAMPLE_LOGS.map(l => ({ ...l, participants: l.participants.map(x => ({ ...x })) })),
@@ -1014,10 +1083,29 @@
         parsed.settings = {
           warnMinutes: typeof parsed.settings?.warnMinutes === 'number' ? parsed.settings.warnMinutes : defSet.warnMinutes,
           alertMinutes: typeof parsed.settings?.alertMinutes === 'number' ? parsed.settings.alertMinutes : defSet.alertMinutes,
-          showNextPreview: typeof parsed.settings?.showNextPreview === 'boolean' ? parsed.settings.showNextPreview : defSet.showNextPreview
+          showNextPreview: typeof parsed.settings?.showNextPreview === 'boolean' ? parsed.settings.showNextPreview : defSet.showNextPreview,
+          matchFlowUrl: typeof parsed.settings?.matchFlowUrl === 'string' ? parsed.settings.matchFlowUrl : defSet.matchFlowUrl
         };
         if (!parsed.accounting) parsed.accounting = createFreshState().accounting;
         if (!Array.isArray(parsed.accounting.items)) parsed.accounting.items = [];
+        if (typeof parsed.accounting.courtChargePrev !== 'number' || isNaN(parsed.accounting.courtChargePrev)) {
+          parsed.accounting.courtChargePrev = Number(parsed.accounting.courtChargeBalance) || 0;
+        }
+        if (typeof parsed.accounting.courtHourlyRate !== 'number' || isNaN(parsed.accounting.courtHourlyRate)) {
+          parsed.accounting.courtHourlyRate = 0;
+        }
+        if (typeof parsed.accounting.courtHours !== 'number' || isNaN(parsed.accounting.courtHours)) {
+          parsed.accounting.courtHours = 2;
+        }
+        if (typeof parsed.accounting.courtCalcCount !== 'number' || isNaN(parsed.accounting.courtCalcCount)) {
+          parsed.accounting.courtCalcCount = Number(parsed.session?.courtCount) || 2;
+        }
+        if (typeof parsed.accounting.courtChargeAutoCalc !== 'boolean') {
+          parsed.accounting.courtChargeAutoCalc = true;
+        }
+        if (typeof parsed.accounting.courtChargeManualAdj !== 'number' || isNaN(parsed.accounting.courtChargeManualAdj)) {
+          parsed.accounting.courtChargeManualAdj = 0;
+        }
         if (!Array.isArray(parsed.session.courts) || parsed.session.courts.length < 8) {
           const base = createInitialCourts();
           (parsed.session.courts || []).forEach((c, idx) => { if (base[idx]) base[idx] = { ...base[idx], ...c }; });
@@ -1183,9 +1271,24 @@
         if (waiting.length < 4) return [];
 
         const { pairMap, vsMap } = computeTodayMaps();
+        const recentHist = state.session.history || [];
+        const last1Set = new Set();
+        const last2Set = new Set();
+        if (recentHist.length >= 1) {
+          const h1 = recentHist[recentHist.length - 1];
+          [...(h1.teamA || []), ...(h1.teamB || [])].forEach(id => last1Set.add(id));
+        }
+        if (recentHist.length >= 2) {
+          const h2 = recentHist[recentHist.length - 2];
+          [...(h2.teamA || []), ...(h2.teamB || [])].forEach(id => last2Set.add(id));
+        }
+        const recentPen = id => (last1Set.has(id) ? 28 : 0) + (last2Set.has(id) ? 14 : 0);
+
         const minM = Math.min(...waiting.map(p => p.matchCount));
         const sorted = [...waiting].sort((a, b) =>
-          (a.matchCount * 100 - a.consecutiveRests * 45) - (b.matchCount * 100 - b.consecutiveRests * 45) || (Math.random() - 0.5)
+          (a.matchCount * 100 - a.consecutiveRests * 45 + recentPen(a.id)) -
+          (b.matchCount * 100 - b.consecutiveRests * 45 + recentPen(b.id)) ||
+          (Math.random() - 0.5)
         );
         const pool = sorted.slice(0, 14);
         const fullRules = getEffectivePairRuleLookup();
@@ -1199,6 +1302,7 @@
           for (const p of [...tA, ...tB]) {
             pen += (p.matchCount - minM) * 45;
             pen -= p.consecutiveRests * 32;
+            pen += recentPen(p.id);
             if (p.consecutiveRests > maxRest) maxRest = p.consecutiveRests;
           }
           const sumA = tA[0].skill + tA[1].skill;
@@ -1310,6 +1414,50 @@
         court.startTime = null; court.pausedAt = null; court.pausedMs = 0; court.matchSeq = null;
         saveState(); renderApp();
         showToast(`${court.label}の試合を終了しました（${formatDuration(durationSec)}）`);
+      }
+
+      function resolvePlayerNameForMf(id) {
+        const p = state.session.participants[id] || state.master.find(m => m.id === id);
+        return p ? p.name : String(id || '');
+      }
+
+      function sendMatchToMatchFlow(courtLabel, teamA, teamB, matchSeq) {
+        if (!Array.isArray(teamA) || teamA.length !== 2 || !Array.isArray(teamB) || teamB.length !== 2) {
+          showToast('試合メンバー情報が不完全です', 'error');
+          return;
+        }
+        let baseUrl = (state.settings && typeof state.settings.matchFlowUrl === 'string')
+          ? state.settings.matchFlowUrl.trim() : '';
+        if (!baseUrl) {
+          const entered = prompt(
+            'MatchFlow連携URLを入力してください\n（例: https://yongjingxiuhe.github.io/badminton-app/）',
+            'https://yongjingxiuhe.github.io/badminton-app/'
+          );
+          if (entered === null) return;
+          baseUrl = entered.trim();
+          if (!baseUrl) {
+            showToast('MatchFlow連携URLが未入力です', 'warn');
+            return;
+          }
+          state.settings.matchFlowUrl = baseUrl;
+          saveState();
+        }
+        const payload = {
+          date: (state.accounting && state.accounting.date) || getTodayIso(),
+          court: courtLabel || '1番コート',
+          p1: [resolvePlayerNameForMf(teamA[0]), resolvePlayerNameForMf(teamA[1])],
+          p2: [resolvePlayerNameForMf(teamB[0]), resolvePlayerNameForMf(teamB[1])],
+          seq: matchSeq || 1
+        };
+        const encoded = encodeURIComponent(JSON.stringify(payload));
+        const hashIdx = baseUrl.indexOf('#');
+        const urlNoHash = hashIdx >= 0 ? baseUrl.slice(0, hashIdx) : baseUrl;
+        const urlHash = hashIdx >= 0 ? baseUrl.slice(hashIdx) : '';
+        const sep = urlNoHash.includes('?') ? '&' : '?';
+        const targetUrl = `${urlNoHash}${sep}cf_match=${encoded}${urlHash}`;
+        const win = window.open(targetUrl, '_blank');
+        if (!win) window.location.href = targetUrl;
+        showToast(`${payload.court}の試合をMatchFlowへ送信しました`);
       }
 
       function substituteCourtPlayer(courtId, slotIdx, newPlayerId, leaveStatus, transferCount) {
@@ -1450,8 +1598,28 @@
 
         const prev = Math.round(Number(acc.prevBalance) || 0);
         const cur = prev + totalFee + inc - exp;
-        const charge = Math.round(Number(acc.courtChargeBalance) || 0);
-        return { ordered, unit, totalFee, feeDetail, prev, cur, charge };
+        const chargeAuto = acc.courtChargeAutoCalc !== false;
+        const chargePrev = Math.round(Number(acc.courtChargePrev ?? acc.courtChargeBalance) || 0);
+        const hourlyRate = Math.max(0, Number(acc.courtHourlyRate) || 0);
+        const courtHours = Math.max(0, Number(acc.courtHours) || 0);
+        const courtCalcCount = Math.max(0, Number(acc.courtCalcCount) || 0);
+        const courtUsageCost = Math.round(hourlyRate * courtHours * courtCalcCount);
+        const chargeTopup = acc.items.reduce((sum, it) => {
+          const nm = String(it.name || '');
+          if (/コートチャージ|チャージ入金|チャージ補充|チャージ代/.test(nm)) {
+            return sum + Math.max(0, Math.round(Number(it.amount) || 0));
+          }
+          return sum;
+        }, 0);
+        const chargeManualAdj = Math.round(Number(acc.courtChargeManualAdj) || 0);
+        const charge = chargeAuto
+          ? (chargePrev - courtUsageCost + chargeTopup + chargeManualAdj)
+          : Math.round(Number(acc.courtChargeBalance) || 0);
+        return {
+          ordered, unit, totalFee, feeDetail, prev, cur, charge,
+          chargeAuto, chargePrev, hourlyRate, courtHours, courtCalcCount,
+          courtUsageCost, chargeTopup, chargeManualAdj
+        };
       }
 
       function buildWechatReportText() {
@@ -2639,7 +2807,7 @@
             const g = p ? p.gender : 'M';
             return `<span class="badge ${g === 'M' ? 'badge-m' : 'badge-f'}">${escHtml(nameOf(id))}</span>`;
           };
-          const listHtml = [...hist].reverse().map(h => {
+          const listHtml = hist.map((h, idx) => ({ h, idx })).reverse().map(({ h, idx }) => {
             const dur = typeof h.durationSec === 'number' ? h.durationSec : Math.max(0, Math.floor(((h.endTime || h.startTime) - h.startTime) / 1000));
             return `
               <div class="timeline-card">
@@ -2649,7 +2817,10 @@
                     <strong style="font-size:13px;">${escHtml(h.courtLabel || `コート${h.courtId}`)}</strong>
                     <span style="font-size:11px;color:var(--slate-500);">${formatClockTime(h.startTime)}〜${formatClockTime(h.endTime)}</span>
                   </div>
-                  <span class="badge badge-skill">⏱ ${formatDuration(dur)}</span>
+                  <div style="display:flex;align-items:center;gap:6px;">
+                    <span class="badge badge-skill">⏱ ${formatDuration(dur)}</span>
+                    <button type="button" class="btn btn-outline btn-xs" data-hist-mf="${idx}" title="MatchFlowへ送信してスコア記録">📊 記録</button>
+                  </div>
                 </div>
                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                   <div style="display:flex;gap:4px;flex-wrap:wrap;">${h.teamA.map(chipMini).join('')}</div>
@@ -2750,6 +2921,7 @@
                 <div class="court-playing-actions">
                   <button type="button" class="btn btn-outline btn-sm" data-court-ops="${c.id}" style="min-height:40px;padding:0 10px;">⇄ 交代</button>
                   <button type="button" class="btn-speak-icon" data-court-speak="${c.id}" title="コート呼び出しを音声で読み上げ" aria-label="音声読み上げ">🔊</button>
+                  <button type="button" class="btn btn-outline btn-sm" data-court-mf="${c.id}" style="min-height:40px;padding:0 10px;" title="MatchFlowへ送信してスコア記録">📊 記録</button>
                   <button type="button" class="btn btn-navy" data-court-end="${c.id}">試合終了（空ける）</button>
                 </div>
               </div>
@@ -2840,13 +3012,19 @@
           }
         }
 
-        return `${subTabs}<div class="courts-grid">${courtsHtml}</div>
+        const playingCount = activeCourts.filter(c => c.status === 'playing').length;
+        return `${subTabs}
+          <div class="section-header" style="margin-bottom:8px;">
+            <div class="section-title">コート状況 <span class="count-pill">試合中 ${playingCount} / ${activeCourts.length}面</span></div>
+            <button type="button" class="btn btn-outline btn-xs" id="btnCopyCourtAssign" ${playingCount ? '' : 'disabled'}>📋 現在のコート割をコピー</button>
+          </div>
+          <div class="courts-grid">${courtsHtml}</div>
           ${comingUpHtml}
           <div class="section-header"><div class="section-title">待機者リスト <span class="count-pill">待機 ${waitingCount}名 / 当日計 ${allP.length}名</span></div></div>
           ${focusHtml}<div class="waiting-grid">${waitHtml}</div>`;
       }
 
-      function renderMembersTab() {
+      function renderMemberListHtml() {
         const q = ui.memberSearch.trim().toLowerCase();
         const list = state.master.filter(m => {
           const chk = !!state.session.participants[m.id];
@@ -2856,7 +3034,7 @@
           return true;
         });
 
-        const rows = list.map(m => {
+        return list.map(m => {
           const p = state.session.participants[m.id];
           const rdHtml = m.reading ? `<span class="member-reading-sub">🔊 ${escHtml(m.reading)}</span>` : '';
           return `
@@ -2877,6 +3055,10 @@
             </div>
           `;
         }).join('') || '<div class="empty-state">該当するメンバーがいません</div>';
+      }
+
+      function renderMembersTab() {
+        const rows = renderMemberListHtml();
 
         return `
           <div class="card" style="background:linear-gradient(135deg,#ecfdf5,#f0fdfa);border-color:#99f6e4;">
@@ -3028,17 +3210,62 @@
                 <div><label class="field-label">イベント名（任意）</label><input id="accEv" class="input" value="${escHtml(acc.eventName || '')}" placeholder="例: 忘年会"></div>
                 <div><label class="field-label">参加費単価（元）</label><input type="number" id="accUnit" class="input" value="${acc.unitFee}"></div>
               </div>
-              <div class="form-row-2">
-                <div><label class="field-label">前回繰越金（元）</label><input type="number" id="accPrev" class="input" value="${acc.prevBalance}"></div>
-                <div><label class="field-label">チャージ残高（元）</label><input type="number" id="accChg" class="input" value="${acc.courtChargeBalance}"></div>
+              <div>
+                <label class="field-label">前回繰越金（元）</label>
+                <input type="number" id="accPrev" class="input" value="${acc.prevBalance}">
+              </div>
+              <div class="acc-charge-calc-box">
+                <div class="acc-charge-calc-head">
+                  <span style="font-size:12px;font-weight:800;color:var(--navy-800);">コート代チャージ残高 計算</span>
+                  <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;cursor:pointer;">
+                    <input type="checkbox" id="accChgAuto" ${s.chargeAuto ? 'checked' : ''}> 自動計算 ON
+                  </label>
+                </div>
+                ${s.chargeAuto ? `
+                  <div class="form-row-2">
+                    <div><label class="field-label">チャージ基準残高（元）</label><input type="number" id="accChgPrev" class="input" value="${s.chargePrev}"></div>
+                    <div><label class="field-label">1時間あたりコート代（元/h）</label><input type="number" min="0" step="any" id="accHourlyRate" class="input" value="${acc.courtHourlyRate}" placeholder="例: 100"></div>
+                  </div>
+                  <div class="form-row-2">
+                    <div><label class="field-label">使用時間（時間）</label><input type="number" min="0" step="0.5" id="accHours" class="input" value="${acc.courtHours}" placeholder="例: 2"></div>
+                    <div>
+                      <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;margin-bottom:4px;">
+                        <label class="field-label" style="margin-bottom:0;">使用コート数</label>
+                        <button type="button" class="btn btn-outline btn-xs" id="btnSyncCourtCnt" style="min-height:22px;padding:1px 6px;font-size:10px;">現在(${state.session.courtCount}面)反映</button>
+                      </div>
+                      <input type="number" min="0" max="20" step="1" id="accCourtCnt" class="input" value="${acc.courtCalcCount}">
+                    </div>
+                  </div>
+                  <div>
+                    <label class="field-label">手動微調整（±元・チャージ入金等は自動加算）</label>
+                    <input type="number" id="accChgAdj" class="input" value="${s.chargeManualAdj}" placeholder="0">
+                  </div>
+                  <div class="acc-charge-summary" id="accChgFormula">
+                    <div>今回コート代使用額：<strong>-${s.courtUsageCost}元</strong>（${s.hourlyRate}元 × ${s.courtHours}h × ${s.courtCalcCount}面）</div>
+                    <div>計算後チャージ残高：<strong>${formatSignedYuan(s.charge)}</strong>（基準 ${s.chargePrev} − 使用 ${s.courtUsageCost}${s.chargeTopup ? ` ＋ 収支チャージ入金 ${s.chargeTopup}` : ''}${s.chargeManualAdj ? ` ${s.chargeManualAdj > 0 ? '＋' : '−'} 調整 ${Math.abs(s.chargeManualAdj)}` : ''}）</div>
+                  </div>
+                ` : `
+                  <div>
+                    <label class="field-label">チャージ残高（元・手動入力）</label>
+                    <input type="number" id="accChg" class="input" value="${acc.courtChargeBalance}">
+                  </div>
+                `}
               </div>
             </div>
           </div>
 
           <div class="card">
-            <div class="section-header"><div class="section-title">当日参加者（チェックイン順） <span class="count-pill">${s.ordered.length}人 / +${s.totalFee}元</span></div></div>
-            ${paySummaryHtml}
-            ${pRows}
+            <div class="collapsible-head ${ui.accParticipantsCollapsed ? 'collapsed' : ''}" id="accParticipantsToggle" role="button" tabindex="0" aria-expanded="${!ui.accParticipantsCollapsed}">
+              <div class="section-title">
+                <span class="collapse-chevron">${ui.accParticipantsCollapsed ? '▶' : '▼'}</span>
+                <span>当日参加者（チェックイン順）</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                <span class="count-pill" id="accParticipantsFeePill">${s.ordered.length}人 / +${s.totalFee}元</span>
+                ${s.ordered.length ? `<span class="badge ${paidCnt === payableCnt ? 'badge-tag-good' : 'badge-tag-warn'}">集金済 ${paidCnt}/${payableCnt}人</span>` : ''}
+              </div>
+            </div>
+            ${ui.accParticipantsCollapsed ? '' : `${paySummaryHtml}${pRows}`}
           </div>
 
           <div class="card">
@@ -3252,6 +3479,11 @@
                 <input type="checkbox" class="checkbox-lg" id="setShowPreview" ${state.settings.showNextPreview !== false ? 'checked' : ''}>
                 コート画面に「次戦候補プレビュー（Coming Up）」を表示する
               </label>
+              <div>
+                <label class="field-label">MatchFlow連携URL（スコア記録連携）</label>
+                <input type="url" id="setMatchFlowUrl" class="input" value="${escHtml(state.settings.matchFlowUrl || '')}" placeholder="https://yongjingxiuhe.github.io/badminton-app/">
+                <div style="font-size:11px;color:var(--slate-500);margin-top:3px;">「📊 記録」ボタンから開くMatchFlowのURL（入力すると自動保存されます）</div>
+              </div>
             </div>
           </div>
 
@@ -3319,6 +3551,16 @@
           main.querySelectorAll('[data-court-end]').forEach(b => b.onclick = () => finishMatch(+b.dataset.courtEnd));
           main.querySelectorAll('[data-court-ops]').forEach(b => b.onclick = () => openCourtOpsModal(+b.dataset.courtOps));
           main.querySelectorAll('[data-court-speak]').forEach(b => b.onclick = () => speakCourtCall(+b.dataset.courtSpeak));
+          main.querySelectorAll('[data-court-mf]').forEach(b => b.onclick = () => {
+            const c = state.session.courts.find(x => x.id === +b.dataset.courtMf);
+            if (!c || c.status !== 'playing') return;
+            sendMatchToMatchFlow(c.label || `コート${c.id}`, c.teamA, c.teamB, c.matchSeq || 1);
+          });
+          main.querySelectorAll('[data-hist-mf]').forEach(b => b.onclick = () => {
+            const h = state.session.history[+b.dataset.histMf];
+            if (!h) return;
+            sendMatchToMatchFlow(h.courtLabel || `コート${h.courtId}`, h.teamA, h.teamB, h.seq || 1);
+          });
           main.querySelectorAll('[data-timer-court]').forEach(b => b.onclick = () => openTimerControlModal(+b.dataset.timerCourt));
           const btnSP = document.getElementById('btnStartPreview');
           if (btnSP) btnSP.onclick = () => {
@@ -3334,6 +3576,23 @@
               if (ui.nextPreviewIdx === 0) getNextMatchPreview(true);
             }
             renderApp();
+          };
+          const btnCopyCA = document.getElementById('btnCopyCourtAssign');
+          if (btnCopyCA) btnCopyCA.onclick = () => {
+            const playing = state.session.courts
+              .slice(0, state.session.courtCount)
+              .filter(c => c.status === 'playing');
+            if (!playing.length) {
+              showToast('現在試合中のコートはありません', 'warn');
+              return;
+            }
+            const nameOf = id => (state.session.participants[id] || state.master.find(m => m.id === id))?.name || '不明';
+            const maxSeq = Math.max(...playing.map(c => c.matchSeq || 1));
+            const lines = [`【第${maxSeq}試合 コート割】`];
+            playing.forEach(c => {
+              lines.push(`・${c.label}：${c.teamA.map(nameOf).join('・')} vs ${c.teamB.map(nameOf).join('・')}`);
+            });
+            copyToClipboard(lines.join('\n'), '現在のコート割をコピーしました');
           };
           const btnTP = document.getElementById('btnTogglePreview');
           if (btnTP) btnTP.onclick = () => {
@@ -3382,21 +3641,43 @@
             };
             r.readAsText(f); e.target.value = '';
           };
+          const bindMemberListEvents = container => {
+            if (!container) return;
+            container.querySelectorAll('[data-chk]').forEach(cb => cb.onchange = () => checkInMaster(cb.dataset.chk, cb.checked));
+            container.querySelectorAll('[data-medit]').forEach(b => b.onclick = () => openMasterEditModal(b.dataset.medit));
+            container.querySelectorAll('[data-mdel]').forEach(b => b.onclick = () => {
+              const id = b.dataset.mdel;
+              if (state.session.participants[id]?.status === 'playing') { showToast('試合中は削除できません', 'warn'); return; }
+              openConfirmModal('メンバー削除', 'マスターから削除しますか？', '削除', () => {
+                state.master = state.master.filter(x => x.id !== id);
+                state.masterPairRules = (state.masterPairRules || []).filter(r => r.p1 !== id && r.p2 !== id);
+                delete state.session.participants[id];
+                saveState(); renderApp();
+              }, true);
+            });
+          };
+          const mListEl = document.getElementById('mList');
+          bindMemberListEvents(mListEl);
           document.getElementById('btnNewM').onclick = () => openMasterEditModal(null);
-          document.getElementById('mSearch').oninput = e => { ui.memberSearch = e.target.value; renderApp(); document.getElementById('mSearch').focus(); };
-          main.querySelectorAll('[data-mf]').forEach(b => b.onclick = () => { ui.memberFilter = b.dataset.mf; renderApp(); });
-          main.querySelectorAll('[data-chk]').forEach(cb => cb.onchange = () => checkInMaster(cb.dataset.chk, cb.checked));
-          main.querySelectorAll('[data-medit]').forEach(b => b.onclick = () => openMasterEditModal(b.dataset.medit));
-          main.querySelectorAll('[data-mdel]').forEach(b => b.onclick = () => {
-            const id = b.dataset.mdel;
-            if (state.session.participants[id]?.status === 'playing') { showToast('試合中は削除できません', 'warn'); return; }
-            openConfirmModal('メンバー削除', 'マスターから削除しますか？', '削除', () => {
-              state.master = state.master.filter(x => x.id !== id);
-              state.masterPairRules = (state.masterPairRules || []).filter(r => r.p1 !== id && r.p2 !== id);
-              delete state.session.participants[id];
-              saveState(); renderApp();
-            }, true);
+          const mSearchEl = document.getElementById('mSearch');
+          const updateMemberListOnly = () => {
+            ui.memberSearch = mSearchEl.value;
+            if (mListEl) {
+              mListEl.innerHTML = renderMemberListHtml();
+              bindMemberListEvents(mListEl);
+            }
+          };
+          let isMemberComposing = false;
+          mSearchEl.addEventListener('compositionstart', () => { isMemberComposing = true; });
+          mSearchEl.addEventListener('compositionend', () => {
+            isMemberComposing = false;
+            updateMemberListOnly();
           });
+          mSearchEl.oninput = e => {
+            if (isMemberComposing || e.isComposing) return;
+            updateMemberListOnly();
+          };
+          main.querySelectorAll('[data-mf]').forEach(b => b.onclick = () => { ui.memberFilter = b.dataset.mf; renderApp(); });
           document.getElementById('btnAddGuest').onclick = () => {
             const name = document.getElementById('gName').value.trim();
             if (!name) { showToast('名前を入力してください', 'warn'); return; }
@@ -3414,10 +3695,17 @@
 
         if (ui.activeTab === 'accounting') {
           const liveUpdate = () => {
-            saveState();
             const s = computeAccounting();
+            if (s.chargeAuto) state.accounting.courtChargeBalance = s.charge;
+            saveState();
             const c = document.getElementById('accCurVal'); if (c) c.textContent = formatSignedYuan(s.cur);
             const g = document.getElementById('accChgVal'); if (g) g.textContent = formatSignedYuan(s.charge);
+            const fp = document.getElementById('accParticipantsFeePill'); if (fp) fp.textContent = `${s.ordered.length}人 / +${s.totalFee}元`;
+            const fm = document.getElementById('accChgFormula');
+            if (fm) {
+              fm.innerHTML = `<div>今回コート代使用額：<strong>-${s.courtUsageCost}元</strong>（${s.hourlyRate}元 × ${s.courtHours}h × ${s.courtCalcCount}面）</div>` +
+                `<div>計算後チャージ残高：<strong>${formatSignedYuan(s.charge)}</strong>（基準 ${s.chargePrev} − 使用 ${s.courtUsageCost}${s.chargeTopup ? ` ＋ 収支チャージ入金 ${s.chargeTopup}` : ''}${s.chargeManualAdj ? ` ${s.chargeManualAdj > 0 ? '＋' : '−'} 調整 ${Math.abs(s.chargeManualAdj)}` : ''}）</div>`;
+            }
             const p = document.getElementById('wcReportPrev'); if (p) p.textContent = buildWechatReportText();
           };
           document.getElementById('accDate').onchange = e => { state.accounting.date = e.target.value; liveUpdate(); };
@@ -3425,7 +3713,47 @@
           document.getElementById('accEv').oninput = e => { state.accounting.eventName = e.target.value; liveUpdate(); };
           document.getElementById('accUnit').oninput = e => { state.accounting.unitFee = Math.max(0, +e.target.value || 0); liveUpdate(); };
           document.getElementById('accPrev').oninput = e => { state.accounting.prevBalance = +e.target.value || 0; liveUpdate(); };
-          document.getElementById('accChg').oninput = e => { state.accounting.courtChargeBalance = +e.target.value || 0; liveUpdate(); };
+          const elChgAuto = document.getElementById('accChgAuto');
+          if (elChgAuto) elChgAuto.onchange = e => {
+            const prevCalc = computeAccounting();
+            state.accounting.courtChargeAutoCalc = e.target.checked;
+            if (!e.target.checked) state.accounting.courtChargeBalance = prevCalc.charge;
+            else state.accounting.courtChargeBalance = computeAccounting().charge;
+            saveState(); renderApp();
+          };
+          const elChg = document.getElementById('accChg');
+          if (elChg) elChg.oninput = e => { state.accounting.courtChargeBalance = +e.target.value || 0; liveUpdate(); };
+          const elChgPrev = document.getElementById('accChgPrev');
+          if (elChgPrev) elChgPrev.oninput = e => { state.accounting.courtChargePrev = +e.target.value || 0; liveUpdate(); };
+          const elHourly = document.getElementById('accHourlyRate');
+          if (elHourly) elHourly.oninput = e => { state.accounting.courtHourlyRate = Math.max(0, Number(e.target.value) || 0); liveUpdate(); };
+          const elHours = document.getElementById('accHours');
+          if (elHours) elHours.oninput = e => { state.accounting.courtHours = Math.max(0, Number(e.target.value) || 0); liveUpdate(); };
+          const elCourtCnt = document.getElementById('accCourtCnt');
+          if (elCourtCnt) elCourtCnt.oninput = e => { state.accounting.courtCalcCount = Math.max(0, Number(e.target.value) || 0); liveUpdate(); };
+          const elChgAdj = document.getElementById('accChgAdj');
+          if (elChgAdj) elChgAdj.oninput = e => { state.accounting.courtChargeManualAdj = +e.target.value || 0; liveUpdate(); };
+          const btnSyncCC = document.getElementById('btnSyncCourtCnt');
+          if (btnSyncCC) btnSyncCC.onclick = () => {
+            state.accounting.courtCalcCount = state.session.courtCount;
+            if (elCourtCnt) elCourtCnt.value = String(state.session.courtCount);
+            liveUpdate();
+            showToast(`使用コート数を ${state.session.courtCount}面 に反映しました`);
+          };
+          const accToggle = document.getElementById('accParticipantsToggle');
+          if (accToggle) {
+            const toggleAccParticipants = () => {
+              ui.accParticipantsCollapsed = !ui.accParticipantsCollapsed;
+              renderApp();
+            };
+            accToggle.onclick = toggleAccParticipants;
+            accToggle.onkeydown = e => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                toggleAccParticipants();
+              }
+            };
+          }
 
           main.querySelectorAll('[data-tf]').forEach(b => b.onclick = () => {
             const p = state.session.participants[b.dataset.tf];
@@ -3481,7 +3809,14 @@
           document.getElementById('btnCopyWc').onclick = () => copyToClipboard(buildWechatReportText(), 'WeChat報告テキストをコピーしました');
           document.getElementById('btnFinalize').onclick = () => {
             const s = computeAccounting();
-            openConfirmModal('確定して次回へ繰越', `第${state.accounting.sessionNumber}回を「履歴・統計DB」へ保存し、繰越金(${formatSignedYuan(s.cur)})と回数(${state.accounting.sessionNumber + 1}回目)を次回へ引き継ぎます。`, '確定する', () => {
+            const isDup = (state.accountingHistory || []).some(
+              h => h.date === state.accounting.date && Number(h.sessionNumber) === Number(state.accounting.sessionNumber)
+            );
+            const modalTitle = isDup ? '⚠️ 重複登録の確認' : '確定して次回へ繰越';
+            const modalMsg = isDup
+              ? `すでに ${state.accounting.date}・第${state.accounting.sessionNumber}回 の会計履歴が存在します。二重登録になりますが、このまま確定して繰越金(${formatSignedYuan(s.cur)})・チャージ残高(${formatSignedYuan(s.charge)})を次回(${state.accounting.sessionNumber + 1}回目)へ引き継ぎますか？`
+              : `第${state.accounting.sessionNumber}回を「履歴・統計DB」へ保存し、繰越金(${formatSignedYuan(s.cur)})・チャージ残高(${formatSignedYuan(s.charge)})と回数(${state.accounting.sessionNumber + 1}回目)を次回へ引き継ぎます。確定後、当日参加者の支払済・初参加フラグはリセットされます。`;
+            openConfirmModal(modalTitle, modalMsg, isDup ? '重複して確定する' : '確定する', () => {
               if (!Array.isArray(state.accountingHistory)) state.accountingHistory = [];
               state.accountingHistory.unshift({
                 id: uid('ah'),
@@ -3507,12 +3842,19 @@
                 participants: s.ordered.map(p => ({ name: p.name, isFirstTime: !!p.isFirstTime }))
               });
               state.accounting.prevBalance = s.cur;
+              state.accounting.courtChargePrev = s.charge;
+              state.accounting.courtChargeBalance = s.charge;
+              state.accounting.courtChargeManualAdj = 0;
               state.accounting.sessionNumber += 1;
               state.accounting.eventName = '';
               state.accounting.items = [];
+              Object.values(state.session.participants).forEach(p => {
+                p.feePaid = false;
+                p.isFirstTime = false;
+              });
               saveState(); renderApp();
               showToast('DBに保存し、次回へ繰り越しました');
-            });
+            }, isDup);
           };
         }
 
@@ -3553,6 +3895,18 @@
             state.settings.showNextPreview = e.target.checked;
             saveState();
           };
+          const mfUrlInput = document.getElementById('setMatchFlowUrl');
+          if (mfUrlInput) {
+            mfUrlInput.oninput = e => {
+              state.settings.matchFlowUrl = e.target.value.trim();
+              saveState();
+            };
+            mfUrlInput.onchange = e => {
+              state.settings.matchFlowUrl = e.target.value.trim();
+              saveState();
+              showToast('MatchFlow連携URLを保存しました');
+            };
+          }
           const addMR = document.getElementById('btnAddMasterRule');
           if (addMR) addMR.onclick = () => {
             const p1 = document.getElementById('mrP1').value;
@@ -3629,6 +3983,8 @@
       }
 
       function renderApp() {
+        const scrollX = window.scrollX || window.pageXOffset || 0;
+        const scrollY = window.scrollY || window.pageYOffset || 0;
         updateHeaderUI();
         document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.tab === ui.activeTab));
         const main = document.getElementById('appMain');
@@ -3638,6 +3994,7 @@
         else if (ui.activeTab === 'stats') main.innerHTML = renderStatsTab();
         else main.innerHTML = renderSettingsTab();
         bindTabEvents();
+        window.scrollTo(scrollX, scrollY);
       }
 
       loadState();
