@@ -763,6 +763,21 @@
     .import-row { padding: 8px 10px; border: 1px solid var(--slate-200); border-radius: 10px; margin-bottom: 6px; background: var(--slate-50); font-size: 12.5px; }
     .import-row.is-new { background: var(--amber-50); border-color: #fde68a; }
     .import-row.is-dup { background: var(--blue-50); border-color: var(--blue-200); }
+    .alert-box-error {
+      background: var(--red-50); border: 1.5px solid #fca5a5; color: var(--red-700);
+      border-radius: var(--radius-md); padding: 10px 12px; font-size: 12px; font-weight: 700;
+      line-height: 1.5; margin-bottom: 8px;
+    }
+    .merge-cand-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 10px; border: 1px solid var(--amber-100); background: var(--amber-50);
+      border-radius: 10px; margin-bottom: 6px; flex-wrap: wrap;
+    }
+    .merge-impact-box {
+      background: var(--slate-50); border: 1px dashed var(--slate-300);
+      border-radius: 10px; padding: 9px 11px; font-size: 12px; color: var(--navy-700);
+      line-height: 1.55; margin-top: 6px;
+    }
   </style>
 </head>
 <body>
@@ -908,9 +923,9 @@
         memberFilter: 'all',      // 'all' | 'checkedin' | 'unchecked'
         memberSearch: '',
         accParticipantsCollapsed: false,
-        statsPeriod: '2026',      // '2026' | '2025' | 'all' | 'custom'
-        statsStart: '2026-01-01',
-        statsEnd: '2026-12-31',
+        statsPeriod: '',          // 'YYYY' | 'all' | 'custom' (auto-selects latest year)
+        statsStart: `${new Date().getFullYear()}-01-01`,
+        statsEnd: `${new Date().getFullYear()}-12-31`,
         includeSpecial: true,
         statsSubTab: 'ranking',   // 'ranking' | 'streaks' | 'firsts' | 'monthly' | 'logs'
         focusedPlayerId: null,
@@ -962,6 +977,13 @@
         const y = parseInt(m[1], 10), mo = parseInt(m[2], 10), d = parseInt(m[3], 10);
         if (y < 2000 || y > 2100 || mo < 1 || mo > 12 || d < 1 || d > 31) return null;
         return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      }
+
+      function normalizeHttpUrl(raw) {
+        const s = String(raw || '').trim();
+        if (!s) return '';
+        if (/^https?:\/\//i.test(s)) return s;
+        return 'https://' + s;
       }
 
       function formatSignedYuan(num) {
@@ -1158,6 +1180,31 @@
         if (!undoStack.length) return;
         const item = undoStack.pop();
         state.session = JSON.parse(item.snapshot);
+        // Integrity check: remove non-guest participants whose master record no longer exists
+        const masterIds = new Set(state.master.map(m => m.id));
+        const removedIds = new Set();
+        Object.keys(state.session.participants || {}).forEach(pid => {
+          const p = state.session.participants[pid];
+          if (p && !p.isGuest && !masterIds.has(pid)) {
+            delete state.session.participants[pid];
+            removedIds.add(pid);
+          }
+        });
+        if (removedIds.size > 0) {
+          state.session.pairRules = (state.session.pairRules || []).filter(
+            r => !removedIds.has(r.p1) && !removedIds.has(r.p2)
+          );
+          (state.session.courts || []).forEach(c => {
+            if (c.status === 'playing' && [...(c.teamA || []), ...(c.teamB || [])].some(id => removedIds.has(id))) {
+              [...(c.teamA || []), ...(c.teamB || [])].forEach(id => {
+                const p = state.session.participants[id];
+                if (p) { p.status = 'waiting'; p.courtId = null; }
+              });
+              c.status = 'empty'; c.teamA = []; c.teamB = [];
+              c.startTime = null; c.pausedAt = null; c.pausedMs = 0; c.matchSeq = null;
+            }
+          });
+        }
         ui.focusedPlayerId = null;
         saveState();
         renderApp();
@@ -1427,18 +1474,21 @@
           return;
         }
         let baseUrl = (state.settings && typeof state.settings.matchFlowUrl === 'string')
-          ? state.settings.matchFlowUrl.trim() : '';
+          ? normalizeHttpUrl(state.settings.matchFlowUrl) : '';
         if (!baseUrl) {
           const entered = prompt(
             'MatchFlow連携URLを入力してください\n（例: https://yongjingxiuhe.github.io/badminton-app/）',
             'https://yongjingxiuhe.github.io/badminton-app/'
           );
           if (entered === null) return;
-          baseUrl = entered.trim();
+          baseUrl = normalizeHttpUrl(entered);
           if (!baseUrl) {
             showToast('MatchFlow連携URLが未入力です', 'warn');
             return;
           }
+          state.settings.matchFlowUrl = baseUrl;
+          saveState();
+        } else if (baseUrl !== state.settings.matchFlowUrl) {
           state.settings.matchFlowUrl = baseUrl;
           saveState();
         }
@@ -1720,12 +1770,18 @@
         return res;
       }
 
+      function isWeekdayToken(raw) {
+        const s = toHalfWidth(String(raw || '').trim());
+        if (!s) return false;
+        return /^[（(]?[日月火水木金土](?:曜日?)?[）)]?$/.test(s) || /^(Sun|Mon|Tue|Wed|Thu|Fri|Sat)\.?$/i.test(s);
+      }
+
       function parseExcelAttendance(rawText) {
         const lines = String(rawText || '').replace(/\r\n/g, '\n').split('\n').filter(l => l.trim());
         const logs = [];
         for (const line of lines) {
           const cols = line.includes('\t') ? line.split('\t') : splitCsvLine(line);
-          if (cols.length < 4) continue;
+          if (cols.length < 3) continue;
           // Auto-detect whether Col 0 is No. or Date
           let dateIdx = -1;
           if (normalizeDateStr(cols[0])) dateIdx = 0;
@@ -1733,15 +1789,33 @@
           else continue; // Header or non-data row
 
           const date = normalizeDateStr(cols[dateIdx]);
-          // Expected order from dateIdx: [date, weekday, sessionLabel, eventName, count, p1, p2...]
-          const sessionRaw = String(cols[dateIdx + 2] || '').trim();
-          const eventName = String(cols[dateIdx + 3] || '').trim();
+          // Auto-detect whether dateIdx+1 is a weekday column (e.g. 日, (日), 月曜) or omitted
+          const nextCol = String(cols[dateIdx + 1] || '').trim();
+          const nextNextCol = String(cols[dateIdx + 2] || '').trim();
+          const hasWeekdayCol = isWeekdayToken(nextCol) ||
+            (nextCol === '' && /(?:第?\s*\d+\s*回|特別|大会|合宿|イベント|通常)/.test(toHalfWidth(nextNextCol)));
+          const baseIdx = hasWeekdayCol ? dateIdx + 2 : dateIdx + 1;
+
+          // From baseIdx: [sessionLabel, eventName, count, p1, p2...]
+          const sessionRaw = String(cols[baseIdx] || '').trim();
           const isSpecial = /特別|大会|合宿|イベント/.test(sessionRaw) || (sessionRaw !== '' && !/\d/.test(sessionRaw));
           const sessionLabel = sessionRaw || '通常回';
 
-          // Participants start after count column (dateIdx + 5), or if count col is non-numeric, dateIdx + 4
-          const maybeCount = toHalfWidth(String(cols[dateIdx + 4] || '').trim());
-          const pStart = /^\d+$/.test(maybeCount) || maybeCount === '' ? dateIdx + 5 : dateIdx + 4;
+          const colAfterSession = String(cols[baseIdx + 1] || '').trim();
+          const colAfterSessionHalf = toHalfWidth(colAfterSession);
+          const colCountCandidate = toHalfWidth(String(cols[baseIdx + 2] || '').trim());
+
+          let eventName = '';
+          let pStart = baseIdx + 3;
+          if (/^\d+(?:人|名)?$/.test(colAfterSessionHalf) && !/^\d+(?:人|名)?$/.test(colCountCandidate)) {
+            // Event column omitted; count is directly after sessionLabel
+            eventName = '';
+            pStart = baseIdx + 2;
+          } else {
+            eventName = colAfterSession;
+            // Participants start after count column (baseIdx + 3), or if count col is non-numeric & non-empty, baseIdx + 2
+            pStart = (/^\d+(?:人|名)?$/.test(colCountCandidate) || colCountCandidate === '') ? baseIdx + 3 : baseIdx + 2;
+          }
 
           const participants = [];
           const seen = new Set();
@@ -1792,11 +1866,34 @@
       /* ------------------------------------------------------------------------
          Statistics Engine (Year-End Party Analytics)
          ------------------------------------------------------------------------ */
+      function getAvailableLogYears() {
+        const set = new Set();
+        (state.practiceLogs || []).forEach(l => {
+          const m = /^(\d{4})-/.exec(String(l.date || ''));
+          if (m) set.add(m[1]);
+        });
+        const arr = Array.from(set).sort((a, b) => b.localeCompare(a));
+        return arr.length ? arr : [String(new Date().getFullYear())];
+      }
+
+      function ensureValidStatsPeriod() {
+        if (ui.statsPeriod === 'all' || ui.statsPeriod === 'custom') return;
+        const years = getAvailableLogYears();
+        if (!years.includes(ui.statsPeriod)) {
+          ui.statsPeriod = years[0];
+        }
+      }
+
       function getFilteredLogs() {
+        ensureValidStatsPeriod();
         let start = '', end = '';
-        if (ui.statsPeriod === '2026') { start = '2026-01-01'; end = '2026-12-31'; }
-        else if (ui.statsPeriod === '2025') { start = '2025-01-01'; end = '2025-12-31'; }
-        else if (ui.statsPeriod === 'custom') { start = ui.statsStart || '2000-01-01'; end = ui.statsEnd || '2099-12-31'; }
+        if (/^\d{4}$/.test(ui.statsPeriod)) {
+          start = `${ui.statsPeriod}-01-01`;
+          end = `${ui.statsPeriod}-12-31`;
+        } else if (ui.statsPeriod === 'custom') {
+          start = ui.statsStart || '2000-01-01';
+          end = ui.statsEnd || '2099-12-31';
+        }
 
         return state.practiceLogs
           .filter(l => {
@@ -2607,6 +2704,8 @@
          Modal: Bulk Past Logs Import (Mode A: Excel Attendance / Mode B: WeChat)
          ------------------------------------------------------------------------ */
       function openBulkLogImportModal() {
+        const XLSX_GUIDE_MSG = 'Excelファイル(.xlsx)は直接読み込めません。Excel上で範囲選択してコピー＆ペーストするか、『CSV (UTF-8またはShift-JIS)』形式で保存してから選択してください';
+
         const renderStep1 = () => {
           const isExcel = ui.bulkImportMode === 'excel';
           openModal('過去ログ一括取り込み', `
@@ -2616,11 +2715,12 @@
             </div>
             ${isExcel ? `
               <div style="font-size:12px;color:var(--slate-500);margin-bottom:8px;">
-                Excel「出席管理」シートの行（No./日付/曜日/回数/イベント/参加人数/参加者1...）をコピーして貼り付けるか、CSVファイルを選択してください。A列(No.)開始でもB列(日付)開始でも自動判別します。
+                Excel「出席管理」シートの行（No./日付/曜日/回数/イベント/参加人数/参加者1...）をコピーして貼り付けるか、CSVファイル（UTF-8 / Shift-JIS自動判別）を選択してください。A列(No.)開始・曜日列の有無も自動判別します。
               </div>
               <div style="margin-bottom:8px;">
                 <input type="file" id="bulkCsvFile" accept=".csv,.tsv,.txt" class="input" style="padding:5px;">
               </div>
+              <div id="bulkFileGuide" class="alert-box-error" style="display:none;"></div>
               <textarea id="bulkRawText" class="textarea" rows="8" placeholder="例:\n1\t2026/1/4\t日\t1142回目\t新年\t6\t永井\t神田\t本間（初参加）"></textarea>
             ` : `
               <div style="font-size:12px;color:var(--slate-500);margin-bottom:8px;">
@@ -2635,12 +2735,51 @@
           document.getElementById('modeExcel').onclick = () => { ui.bulkImportMode = 'excel'; renderStep1(); };
           document.getElementById('modeWechat').onclick = () => { ui.bulkImportMode = 'wechat'; renderStep1(); };
           const csvEl = document.getElementById('bulkCsvFile');
+          const guideEl = document.getElementById('bulkFileGuide');
+          const showExcelGuide = () => {
+            if (guideEl) {
+              guideEl.textContent = XLSX_GUIDE_MSG;
+              guideEl.style.display = 'block';
+            }
+            if (csvEl) csvEl.value = '';
+            showToast(XLSX_GUIDE_MSG, 'error');
+          };
           if (csvEl) csvEl.onchange = e => {
             const f = e.target.files?.[0];
             if (!f) return;
+            if (guideEl) { guideEl.style.display = 'none'; guideEl.textContent = ''; }
+            if (/\.(xlsx|xls|xlsm|xlsb|ods)$/i.test(f.name || '')) {
+              showExcelGuide();
+              return;
+            }
             const r = new FileReader();
-            r.onload = () => { document.getElementById('bulkRawText').value = r.result; };
-            r.readAsText(f);
+            r.onload = () => {
+              const buf = r.result;
+              const bytes = new Uint8Array(buf);
+              const isZip = bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4B && (bytes[2] === 0x03 || bytes[2] === 0x05 || bytes[2] === 0x07);
+              const isOle = bytes.length >= 4 && bytes[0] === 0xD0 && bytes[1] === 0xCF && bytes[2] === 0x11 && bytes[3] === 0xE0;
+              if (isZip || isOle) {
+                showExcelGuide();
+                return;
+              }
+              let text = '';
+              let encoding = 'UTF-8';
+              try {
+                text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+              } catch (_) {
+                try {
+                  text = new TextDecoder('shift-jis').decode(bytes);
+                  encoding = 'Shift-JIS';
+                } catch (e2) {
+                  text = new TextDecoder('utf-8').decode(bytes);
+                }
+              }
+              text = text.replace(/^\uFEFF/, '');
+              const ta = document.getElementById('bulkRawText');
+              if (ta) ta.value = text;
+              showToast(`${f.name} を ${encoding} として読み込みました`);
+            };
+            r.readAsArrayBuffer(f);
           };
           document.getElementById('bkCancel').onclick = closeModal;
           document.getElementById('bkParse').onclick = () => {
@@ -2676,6 +2815,7 @@
               ${dupCount > 0 ? `
                 <div style="font-size:12px;font-weight:700;">重複データ (${dupCount}件) の扱い：
                   <select id="bkDupMode" class="select" style="margin-top:4px;">
+                    <option value="merge" selected>既存データと自動マージ（参加者を統合）</option>
                     <option value="skip">重複はスキップする</option>
                     <option value="overwrite">重複は上書きする</option>
                   </select>
@@ -2692,9 +2832,9 @@
           `);
           document.getElementById('bkBack').onclick = renderStep1;
           document.getElementById('bkApply').onclick = () => {
-            const dupMode = document.getElementById('bkDupMode')?.value || 'skip';
+            const dupMode = document.getElementById('bkDupMode')?.value || 'merge';
             const addMaster = document.getElementById('bkAddMaster').checked;
-            let added = 0, updated = 0;
+            let added = 0, updated = 0, merged = 0;
 
             logs.forEach(l => {
               const exIdx = state.practiceLogs.findIndex(x => x.date === l.date && x.sessionLabel === l.sessionLabel);
@@ -2704,9 +2844,31 @@
                 eventName: l.eventName, participants: l.participants.map(p => ({ ...p }))
               };
               if (exIdx >= 0) {
-                if (dupMode === 'overwrite') { state.practiceLogs[exIdx] = entry; updated++; }
+                if (dupMode === 'overwrite') {
+                  state.practiceLogs[exIdx] = entry;
+                  updated++;
+                } else if (dupMode === 'merge') {
+                  const ex = state.practiceLogs[exIdx];
+                  const pMap = new Map();
+                  (ex.participants || []).forEach(p => {
+                    pMap.set(p.name.trim().toLowerCase(), { name: p.name, isFirstTime: !!p.isFirstTime });
+                  });
+                  l.participants.forEach(p => {
+                    const k = p.name.trim().toLowerCase();
+                    if (pMap.has(k)) {
+                      const prev = pMap.get(k);
+                      prev.isFirstTime = prev.isFirstTime || !!p.isFirstTime;
+                    } else {
+                      pMap.set(k, { name: p.name, isFirstTime: !!p.isFirstTime });
+                    }
+                  });
+                  ex.participants = Array.from(pMap.values());
+                  if (!ex.eventName && l.eventName) ex.eventName = l.eventName;
+                  merged++;
+                }
               } else {
-                state.practiceLogs.push(entry); added++;
+                state.practiceLogs.push(entry);
+                added++;
               }
               if (addMaster) {
                 l.participants.forEach(p => {
@@ -2717,10 +2879,374 @@
               }
             });
             saveState(); closeModal(); renderApp();
-            showToast(`取込完了：新規${added}件${updated ? ` / 上書き${updated}件` : ''}`);
+            const parts = [`新規${added}件`];
+            if (merged) parts.push(`自動マージ${merged}件`);
+            if (updated) parts.push(`上書き${updated}件`);
+            showToast(`取込完了：${parts.join(' / ')}`);
           };
         };
         renderStep1();
+      }
+
+      /* ------------------------------------------------------------------------
+         Name Merge (名寄せ・名前統合) Engine & Modal
+         ------------------------------------------------------------------------ */
+      const KANJI_VARIANT_MAP = {
+        '邊': '辺', '邉': '辺',
+        '齊': '斉', '齋': '斉', '斎': '斉',
+        '髙': '高', '﨑': '崎', '澤': '沢',
+        '濱': '浜', '濵': '浜', '廣': '広',
+        '櫻': '桜', '國': '国', '學': '学',
+        '嶋': '島', '嶌': '島', '塚': '塚',
+        '德': '徳', '惠': '恵', '條': '条',
+        '榮': '栄', '實': '実', '黑': '黒',
+        '龍': '竜', '淺': '浅', '萬': '万',
+        '與': '与', '眞': '真', '曾': '曽',
+        '鷗': '鴎', '關': '関', '鐵': '鉄'
+      };
+
+      function normalizeNameForMerge(raw) {
+        let s = String(raw || '').normalize('NFKC').replace(/[\s\u3000]+/g, '').toLowerCase();
+        let out = '';
+        for (const ch of s) out += KANJI_VARIANT_MAP[ch] || ch;
+        return out;
+      }
+
+      function collectAllNamesStats() {
+        const map = new Map();
+        const ensure = name => {
+          if (!name) return null;
+          if (!map.has(name)) {
+            map.set(name, { name, norm: normalizeNameForMerge(name), logCount: 0, inMaster: false, inToday: false });
+          }
+          return map.get(name);
+        };
+        (state.master || []).forEach(m => {
+          const item = ensure(m.name);
+          if (item) item.inMaster = true;
+        });
+        (state.practiceLogs || []).forEach(l => {
+          (l.participants || []).forEach(p => {
+            const item = ensure(p.name);
+            if (item) item.logCount += 1;
+          });
+        });
+        Object.values(state.session.participants || {}).forEach(p => {
+          const item = ensure(p.name);
+          if (item) item.inToday = true;
+        });
+        return Array.from(map.values()).sort((a, b) => b.logCount - a.logCount || a.name.localeCompare(b.name, 'ja'));
+      }
+
+      function detectNameVariantCandidates(allNames) {
+        const groups = new Map();
+        allNames.forEach(item => {
+          if (!item.norm) return;
+          if (!groups.has(item.norm)) groups.set(item.norm, []);
+          groups.get(item.norm).push(item);
+        });
+        const pairs = [];
+        for (const grp of groups.values()) {
+          if (grp.length < 2) continue;
+          const sorted = [...grp].sort((a, b) =>
+            (b.inMaster ? 1 : 0) - (a.inMaster ? 1 : 0) ||
+            b.logCount - a.logCount ||
+            a.name.localeCompare(b.name, 'ja')
+          );
+          const primary = sorted[0];
+          for (let i = 1; i < sorted.length; i++) {
+            pairs.push({ src: sorted[i], dst: primary });
+          }
+        }
+        return pairs;
+      }
+
+      function dedupePairRules(rules) {
+        const seen = new Set();
+        const out = [];
+        for (const r of (rules || [])) {
+          if (!r || !r.p1 || !r.p2 || r.p1 === r.p2) continue;
+          const k = pairKey(r.p1, r.p2);
+          if (seen.has(k)) continue;
+          seen.add(k);
+          out.push(r);
+        }
+        return out;
+      }
+
+      function executeNameMerge(srcName, dstName) {
+        if (!srcName || !dstName || srcName === dstName) {
+          showToast('統合元と統合先には異なる名前を指定してください', 'warn');
+          return false;
+        }
+        const todayValues = Object.values(state.session.participants || {});
+        const srcTodayList = todayValues.filter(p => p.name === srcName);
+        const dstTodayList = todayValues.filter(p => p.name === dstName);
+        if (srcTodayList.some(p => p.status === 'playing') && dstTodayList.some(p => p.status === 'playing')) {
+          showToast('両方の名前が現在試合中のため統合できません。試合終了後に実行してください', 'warn');
+          return false;
+        }
+
+        // 1. Update practiceLogs (replace & dedupe within each session, prioritizing isFirstTime: true)
+        let updatedLogs = 0;
+        (state.practiceLogs || []).forEach(log => {
+          let touched = false;
+          const pMap = new Map();
+          (log.participants || []).forEach(p => {
+            const name = p.name === srcName ? dstName : p.name;
+            if (p.name === srcName) touched = true;
+            if (pMap.has(name)) {
+              const ex = pMap.get(name);
+              ex.isFirstTime = ex.isFirstTime || !!p.isFirstTime;
+            } else {
+              pMap.set(name, { name, isFirstTime: !!p.isFirstTime });
+            }
+          });
+          if (touched) {
+            log.participants = Array.from(pMap.values());
+            updatedLogs++;
+          }
+        });
+
+        // 2. Update master & masterPairRules
+        const srcMaster = state.master.find(m => m.name === srcName);
+        let dstMaster = state.master.find(m => m.name === dstName);
+        const idReplacements = new Map();
+
+        if (srcMaster && !dstMaster) {
+          srcMaster.name = dstName;
+          dstMaster = srcMaster;
+        } else if (srcMaster && dstMaster) {
+          if (!dstMaster.reading && srcMaster.reading) dstMaster.reading = srcMaster.reading;
+          idReplacements.set(srcMaster.id, dstMaster.id);
+          state.master = state.master.filter(m => m.id !== srcMaster.id);
+          state.masterPairRules = dedupePairRules((state.masterPairRules || []).map(r => ({
+            ...r,
+            p1: r.p1 === srcMaster.id ? dstMaster.id : r.p1,
+            p2: r.p2 === srcMaster.id ? dstMaster.id : r.p2
+          })));
+        }
+
+        // 3. Update today's session.participants, courts, history, session.pairRules
+        const replaceIdInSession = (oldId, newId) => {
+          if (!oldId || !newId || oldId === newId) return;
+          (state.session.courts || []).forEach(c => {
+            c.teamA = (c.teamA || []).map(id => id === oldId ? newId : id);
+            c.teamB = (c.teamB || []).map(id => id === oldId ? newId : id);
+          });
+          (state.session.history || []).forEach(h => {
+            h.teamA = (h.teamA || []).map(id => id === oldId ? newId : id);
+            h.teamB = (h.teamB || []).map(id => id === oldId ? newId : id);
+          });
+          state.session.pairRules = dedupePairRules((state.session.pairRules || []).map(r => ({
+            ...r,
+            p1: r.p1 === oldId ? newId : r.p1,
+            p2: r.p2 === oldId ? newId : r.p2
+          })));
+          if (ui.focusedPlayerId === oldId) ui.focusedPlayerId = newId;
+        };
+
+        for (const [oldId, newId] of idReplacements.entries()) {
+          replaceIdInSession(oldId, newId);
+        }
+
+        let dstParticipant = Object.values(state.session.participants || {}).find(p => p.name === dstName) || null;
+        const srcParticipants = Object.values(state.session.participants || {}).filter(p => p.name === srcName);
+
+        srcParticipants.forEach(sp => {
+          if (dstParticipant && dstParticipant.id !== sp.id) {
+            dstParticipant.matchCount = Math.max(dstParticipant.matchCount, sp.matchCount);
+            dstParticipant.isFirstTime = dstParticipant.isFirstTime || !!sp.isFirstTime;
+            dstParticipant.feePaid = dstParticipant.feePaid || !!sp.feePaid;
+            if (!dstParticipant.feeNote && sp.feeNote) dstParticipant.feeNote = sp.feeNote;
+            if (sp.status === 'playing' && dstParticipant.status !== 'playing') {
+              dstParticipant.status = 'playing';
+              dstParticipant.courtId = sp.courtId;
+            }
+            replaceIdInSession(sp.id, dstParticipant.id);
+            delete state.session.participants[sp.id];
+          } else {
+            sp.name = dstName;
+            if (dstMaster && sp.id !== dstMaster.id && !state.session.participants[dstMaster.id]) {
+              const oldId = sp.id;
+              sp.id = dstMaster.id;
+              sp.isGuest = false;
+              sp.gender = dstMaster.gender;
+              sp.skill = dstMaster.skill;
+              sp.reading = dstMaster.reading || sp.reading || '';
+              state.session.participants[dstMaster.id] = sp;
+              delete state.session.participants[oldId];
+              replaceIdInSession(oldId, dstMaster.id);
+            }
+            dstParticipant = sp;
+          }
+        });
+
+        // Reset undoStack to keep master/session consistency after ID/name merge
+        undoStack = [];
+        saveState();
+        renderApp();
+        showToast(`「${srcName}」を「${dstName}」に統合しました（過去ログ${updatedLogs}件更新）`);
+        return true;
+      }
+
+      function openNameMergeModal() {
+        const allNames = collectAllNamesStats();
+        const candidates = detectNameVariantCandidates(allNames);
+        let filterText = '';
+        let selectedSrc = candidates.length ? candidates[0].src.name : (allNames[1]?.name || '');
+        let selectedDst = candidates.length ? candidates[0].dst.name : (allNames[0]?.name || '');
+
+        const renderMergeUI = () => {
+          const q = filterText.trim().toLowerCase();
+          const filtered = q
+            ? allNames.filter(n => n.name.toLowerCase().includes(q) || n.norm.includes(normalizeNameForMerge(q)))
+            : allNames;
+
+          const makeOpts = (curVal) => {
+            const list = [...filtered];
+            if (curVal && !list.some(x => x.name === curVal)) {
+              const found = allNames.find(x => x.name === curVal);
+              if (found) list.unshift(found);
+            }
+            return list.map(n => {
+              const meta = `${n.logCount}回${n.inMaster ? '/マスタ' : ''}${n.inToday ? '/当日' : ''}`;
+              return `<option value="${escHtml(n.name)}" ${n.name === curVal ? 'selected' : ''}>${escHtml(n.name)}（${meta}）</option>`;
+            }).join('');
+          };
+
+          const candHtml = candidates.length ? candidates.map((c, idx) => `
+            <div class="merge-cand-row">
+              <div style="font-size:12.5px;min-width:0;">
+                <span class="badge badge-tag-ng">${escHtml(c.src.name)}</span>
+                <span style="margin:0 4px;color:var(--slate-500);font-weight:800;">→</span>
+                <span class="badge badge-tag-good">${escHtml(c.dst.name)}</span>
+                <div style="font-size:11px;color:var(--slate-500);margin-top:2px;">
+                  統合元: ログ${c.src.logCount}回${c.src.inMaster ? '・マスタ有' : ''} ／ 統合先: ログ${c.dst.logCount}回${c.dst.inMaster ? '・マスタ有' : ''}
+                </div>
+              </div>
+              <button type="button" class="btn btn-navy btn-xs" data-mset="${idx}">セット</button>
+            </div>
+          `).join('') : '<div style="font-size:12px;color:var(--slate-500);padding:6px 0;">表記ゆれ候補は自動検出されませんでした。下のフォームから手動で任意の2名を統合できます。</div>';
+
+          const computeImpactHtml = () => {
+            if (!selectedSrc || !selectedDst) return '統合元と統合先を選択してください。';
+            if (selectedSrc === selectedDst) return '<span style="color:var(--red-700);font-weight:700;">統合元と統合先に同じ名前が選ばれています。</span>';
+            const affectedLogs = (state.practiceLogs || []).filter(l => (l.participants || []).some(p => p.name === selectedSrc)).length;
+            const srcM = state.master.find(m => m.name === selectedSrc);
+            const dstM = state.master.find(m => m.name === selectedDst);
+            const inToday = Object.values(state.session.participants || {}).some(p => p.name === selectedSrc);
+            const masterDesc = srcM
+              ? (dstM ? '統合元マスター削除（ペアルールは統合先IDへ引継）' : '統合元マスターを統合先名へリネーム（性別・実力・読みを引継）')
+              : 'マスター変更なし';
+            return `<div><strong>「${escHtml(selectedSrc)}」 → 「${escHtml(selectedDst)}」</strong> の影響範囲：</div>` +
+              `<div>・過去ログ置換：<strong>${affectedLogs}件</strong>（同日重複は1名に統合・初参加優先）</div>` +
+              `<div>・参加者マスター：${masterDesc}</div>` +
+              `<div>・当日チェックイン：${inToday ? '統合先へ統合・重複排除' : '該当なし'}</div>`;
+          };
+
+          openModal('🔗 名寄せ（名前統合）', `
+            <div style="margin-bottom:14px;">
+              <div style="font-weight:800;font-size:13px;margin-bottom:6px;">
+                1. 表記ゆれ候補（自動検出：${candidates.length}件）
+              </div>
+              <div style="font-size:11px;color:var(--slate-500);margin-bottom:6px;">
+                スペース除去・全角半角統一・異体字（邊/辺、齊/斉、髙/高、﨑/崎、澤/沢、濱/浜 等）で一致する候補を表示します。
+              </div>
+              ${candHtml}
+            </div>
+
+            <div style="padding-top:10px;border-top:1px solid var(--slate-200);">
+              <div style="font-weight:800;font-size:13px;margin-bottom:6px;">2. 統合対象を指定</div>
+              ${allNames.length < 2 ? '<div class="empty-state" style="padding:12px;">統合可能な名前が2名以上ありません</div>' : `
+                <div class="form-grid">
+                  <div>
+                    <label class="field-label">プルダウン絞り込み検索（任意）</label>
+                    <input type="search" id="mergeFilterInput" class="input" value="${escHtml(filterText)}" placeholder="名前の一部を入力して絞り込み...">
+                  </div>
+                  <div>
+                    <label class="field-label" style="color:var(--red-700);">統合元（消える名前）</label>
+                    <select id="mergeSrcSelect" class="select">${makeOpts(selectedSrc)}</select>
+                  </div>
+                  <div style="display:flex;justify-content:center;">
+                    <button type="button" class="btn btn-outline btn-xs" id="btnMergeSwap">⇅ 統合元と統合先を入れ替え</button>
+                  </div>
+                  <div>
+                    <label class="field-label" style="color:var(--emerald-600);">統合先（残す名前）</label>
+                    <select id="mergeDstSelect" class="select">${makeOpts(selectedDst)}</select>
+                  </div>
+                  <div class="merge-impact-box" id="mergeImpactBox">${computeImpactHtml()}</div>
+                </div>
+              `}
+            </div>
+          `, `
+            <button type="button" class="btn btn-outline btn-sm" id="mergeClose">閉じる</button>
+            <button type="button" class="btn btn-primary btn-sm" id="mergeExecBtn" ${allNames.length < 2 || !selectedSrc || !selectedDst || selectedSrc === selectedDst ? 'disabled' : ''}>統合を実行</button>
+          `);
+
+          const body = document.getElementById('modalBody');
+          body.querySelectorAll('[data-mset]').forEach(b => b.onclick = () => {
+            const c = candidates[+b.dataset.mset];
+            if (!c) return;
+            selectedSrc = c.src.name;
+            selectedDst = c.dst.name;
+            renderMergeUI();
+          });
+
+          const filterEl = document.getElementById('mergeFilterInput');
+          const srcEl = document.getElementById('mergeSrcSelect');
+          const dstEl = document.getElementById('mergeDstSelect');
+          const swapEl = document.getElementById('btnMergeSwap');
+          const impactEl = document.getElementById('mergeImpactBox');
+          const execEl = document.getElementById('mergeExecBtn');
+
+          const refreshSelectionUI = () => {
+            if (impactEl) impactEl.innerHTML = computeImpactHtml();
+            if (execEl) execEl.disabled = !selectedSrc || !selectedDst || selectedSrc === selectedDst;
+          };
+
+          if (filterEl) {
+            filterEl.oninput = e => {
+              filterText = e.target.value;
+              const q2 = filterText.trim().toLowerCase();
+              const filt2 = q2
+                ? allNames.filter(n => n.name.toLowerCase().includes(q2) || n.norm.includes(normalizeNameForMerge(q2)))
+                : allNames;
+              const buildOpts = (curVal) => {
+                const list = [...filt2];
+                if (curVal && !list.some(x => x.name === curVal)) {
+                  const found = allNames.find(x => x.name === curVal);
+                  if (found) list.unshift(found);
+                }
+                return list.map(n => {
+                  const meta = `${n.logCount}回${n.inMaster ? '/マスタ' : ''}${n.inToday ? '/当日' : ''}`;
+                  return `<option value="${escHtml(n.name)}" ${n.name === curVal ? 'selected' : ''}>${escHtml(n.name)}（${meta}）</option>`;
+                }).join('');
+              };
+              if (srcEl) srcEl.innerHTML = buildOpts(selectedSrc);
+              if (dstEl) dstEl.innerHTML = buildOpts(selectedDst);
+            };
+          }
+          if (srcEl) srcEl.onchange = e => { selectedSrc = e.target.value; refreshSelectionUI(); };
+          if (dstEl) dstEl.onchange = e => { selectedDst = e.target.value; refreshSelectionUI(); };
+          if (swapEl) swapEl.onclick = () => {
+            const tmp = selectedSrc; selectedSrc = selectedDst; selectedDst = tmp;
+            renderMergeUI();
+          };
+          document.getElementById('mergeClose').onclick = closeModal;
+          if (execEl) execEl.onclick = () => {
+            if (!selectedSrc || !selectedDst || selectedSrc === selectedDst) return;
+            openConfirmModal(
+              '名寄せ（名前統合）の確認',
+              `「${selectedSrc}」を「${selectedDst}」へ統合します。過去ログ・参加者マスター・ペアルール・当日参加者のすべてに反映されます（この操作は元に戻せません）。実行しますか？`,
+              '統合を実行する',
+              () => { executeNameMerge(selectedSrc, selectedDst); },
+              true
+            );
+          };
+        };
+
+        renderMergeUI();
       }
 
       /* ------------------------------------------------------------------------
@@ -3082,7 +3608,10 @@
           <div class="card">
             <div class="section-header">
               <div class="section-title">参加者マスター <span class="count-pill">当日 ${Object.keys(state.session.participants).length} / 計 ${state.master.length}名</span></div>
-              <button type="button" class="btn btn-navy btn-sm" id="btnNewM">＋ 新規登録</button>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-outline btn-sm" id="btnOpenMergeMembers">🔗 名寄せ</button>
+                <button type="button" class="btn btn-navy btn-sm" id="btnNewM">＋ 新規登録</button>
+              </div>
             </div>
             <input type="search" id="mSearch" class="input" placeholder="名前・読み（音声用）で検索（100名以上対応）..." value="${escHtml(ui.memberSearch)}" style="margin-bottom:8px;">
             <div class="sub-tabs" style="margin-bottom:6px;">
@@ -3308,15 +3837,23 @@
         const logs = getFilteredLogs();
         const an = computeAnalytics(logs);
 
+        const availYears = getAvailableLogYears();
+        const curYrStr = String(new Date().getFullYear());
+        const yearBtnsHtml = availYears.map(y =>
+          `<button type="button" class="sub-tab-btn ${ui.statsPeriod === y ? 'active' : ''}" data-sp="${y}">${y === curYrStr ? `今年(${y})` : `${y}年`}</button>`
+        ).join('');
+
         const filterBar = `
           <div class="card">
             <div class="section-header">
               <div class="section-title">履歴・統計（忘年会集計）</div>
-              <button type="button" class="btn btn-primary btn-sm" id="btnBulkImp">📥 過去ログ一括取込</button>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-outline btn-sm" id="btnOpenMergeStats">🔗 名寄せ</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnBulkImp">📥 過去ログ一括取込</button>
+              </div>
             </div>
             <div class="sub-tabs" style="margin-bottom:8px;">
-              <button type="button" class="sub-tab-btn ${ui.statsPeriod === '2026' ? 'active' : ''}" data-sp="2026">今年(2026)</button>
-              <button type="button" class="sub-tab-btn ${ui.statsPeriod === '2025' ? 'active' : ''}" data-sp="2025">昨年(2025)</button>
+              ${yearBtnsHtml}
               <button type="button" class="sub-tab-btn ${ui.statsPeriod === 'all' ? 'active' : ''}" data-sp="all">全期間</button>
               <button type="button" class="sub-tab-btn ${ui.statsPeriod === 'custom' ? 'active' : ''}" data-sp="custom">カスタム</button>
             </div>
@@ -3651,13 +4188,18 @@
               openConfirmModal('メンバー削除', 'マスターから削除しますか？', '削除', () => {
                 state.master = state.master.filter(x => x.id !== id);
                 state.masterPairRules = (state.masterPairRules || []).filter(r => r.p1 !== id && r.p2 !== id);
+                state.session.pairRules = (state.session.pairRules || []).filter(r => r.p1 !== id && r.p2 !== id);
                 delete state.session.participants[id];
+                if (ui.focusedPlayerId === id) ui.focusedPlayerId = null;
+                undoStack = [];
                 saveState(); renderApp();
               }, true);
             });
           };
           const mListEl = document.getElementById('mList');
           bindMemberListEvents(mListEl);
+          const btnMM = document.getElementById('btnOpenMergeMembers');
+          if (btnMM) btnMM.onclick = openNameMergeModal;
           document.getElementById('btnNewM').onclick = () => openMasterEditModal(null);
           const mSearchEl = document.getElementById('mSearch');
           const updateMemberListOnly = () => {
@@ -3815,8 +4357,21 @@
             const modalTitle = isDup ? '⚠️ 重複登録の確認' : '確定して次回へ繰越';
             const modalMsg = isDup
               ? `すでに ${state.accounting.date}・第${state.accounting.sessionNumber}回 の会計履歴が存在します。二重登録になりますが、このまま確定して繰越金(${formatSignedYuan(s.cur)})・チャージ残高(${formatSignedYuan(s.charge)})を次回(${state.accounting.sessionNumber + 1}回目)へ引き継ぎますか？`
-              : `第${state.accounting.sessionNumber}回を「履歴・統計DB」へ保存し、繰越金(${formatSignedYuan(s.cur)})・チャージ残高(${formatSignedYuan(s.charge)})と回数(${state.accounting.sessionNumber + 1}回目)を次回へ引き継ぎます。確定後、当日参加者の支払済・初参加フラグはリセットされます。`;
-            openConfirmModal(modalTitle, modalMsg, isDup ? '重複して確定する' : '確定する', () => {
+              : `第${state.accounting.sessionNumber}回を「履歴・統計DB」へ保存し、繰越金(${formatSignedYuan(s.cur)})・チャージ残高(${formatSignedYuan(s.charge)})と回数(${state.accounting.sessionNumber + 1}回目)を次回へ引き継ぎます。`;
+            openModal(modalTitle, `
+              <p style="margin:4px 0 10px;font-size:14px;">${escHtml(modalMsg)}</p>
+              <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;padding:10px 12px;background:var(--slate-50);border-radius:10px;border:1px solid var(--slate-200);cursor:pointer;">
+                <input type="checkbox" class="checkbox-lg" id="chkFinalizeReset" checked>
+                <span>確定後、当日参加者のチェックインをクリアして次回準備状態にする（コート・本日試合履歴もリセット）</span>
+              </label>
+            `, `
+              <button type="button" class="btn btn-outline btn-sm" id="finCancel">キャンセル</button>
+              <button type="button" class="btn ${isDup ? 'btn-danger' : 'btn-primary'} btn-sm" id="finOk">${isDup ? '重複して確定する' : '確定する'}</button>
+            `);
+            document.getElementById('finCancel').onclick = closeModal;
+            document.getElementById('finOk').onclick = () => {
+              const resetNext = !!document.getElementById('chkFinalizeReset')?.checked;
+              closeModal();
               if (!Array.isArray(state.accountingHistory)) state.accountingHistory = [];
               state.accountingHistory.unshift({
                 id: uid('ah'),
@@ -3848,19 +4403,35 @@
               state.accounting.sessionNumber += 1;
               state.accounting.eventName = '';
               state.accounting.items = [];
-              Object.values(state.session.participants).forEach(p => {
-                p.feePaid = false;
-                p.isFirstTime = false;
-              });
+              if (resetNext) {
+                state.session.participants = {};
+                state.session.nextCheckinOrder = 1;
+                state.session.courts.forEach(c => {
+                  c.status = 'empty'; c.teamA = []; c.teamB = [];
+                  c.startTime = null; c.pausedAt = null; c.pausedMs = 0; c.matchSeq = null;
+                });
+                state.session.history = [];
+                state.session.pairRules = [];
+                state.session.nextMatchSeq = 1;
+                ui.focusedPlayerId = null;
+                undoStack = [];
+              } else {
+                Object.values(state.session.participants).forEach(p => {
+                  p.feePaid = false;
+                  p.isFirstTime = false;
+                });
+              }
               saveState(); renderApp();
-              showToast('DBに保存し、次回へ繰り越しました');
-            }, isDup);
+              showToast(resetNext ? 'DBに保存し、次回準備状態へリセットしました' : 'DBに保存し、次回へ繰り越しました');
+            };
           };
         }
 
         if (ui.activeTab === 'stats') {
           const logs = getFilteredLogs();
           const an = computeAnalytics(logs);
+          const btnMS = document.getElementById('btnOpenMergeStats');
+          if (btnMS) btnMS.onclick = openNameMergeModal;
           document.getElementById('btnBulkImp').onclick = openBulkLogImportModal;
           main.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { ui.statsPeriod = b.dataset.sp; renderApp(); });
           main.querySelectorAll('[data-ss]').forEach(b => b.onclick = () => { ui.statsSubTab = b.dataset.ss; renderApp(); });
@@ -3898,11 +4469,13 @@
           const mfUrlInput = document.getElementById('setMatchFlowUrl');
           if (mfUrlInput) {
             mfUrlInput.oninput = e => {
-              state.settings.matchFlowUrl = e.target.value.trim();
+              state.settings.matchFlowUrl = normalizeHttpUrl(e.target.value);
               saveState();
             };
             mfUrlInput.onchange = e => {
-              state.settings.matchFlowUrl = e.target.value.trim();
+              const normalized = normalizeHttpUrl(e.target.value);
+              state.settings.matchFlowUrl = normalized;
+              e.target.value = normalized;
               saveState();
               showToast('MatchFlow連携URLを保存しました');
             };
