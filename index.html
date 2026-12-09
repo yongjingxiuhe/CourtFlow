@@ -1702,6 +1702,23 @@
       /* ------------------------------------------------------------------------
          Parsers: WeChat Recruit / Excel Attendance Sheet / WeChat Past Reports
          ------------------------------------------------------------------------ */
+      function stripDivisionSuffix(rawName) {
+        const original = String(rawName || '').trim();
+        if (!original) return '';
+        let s = original;
+        // 1. 括弧付きの参加区分サフィックス（例: 永井（AB）, 永井(A), May (B), 永井（ＡＢ））
+        s = s.replace(/[\s\u3000]*[（(][\s\u3000]*(?:[AaＡａ][BbＢｂ]|[BbＢｂ][AaＡａ]|[AaＡａ]|[BbＢｂ])[\s\u3000]*[）)][\s\u3000]*$/, '');
+        // 2. スペース区切りの参加区分サフィックス（例: 永井　AB, May    AB, Max B, 天天 A）
+        s = s.replace(/[\s\u3000]+(?:[AaＡａ][BbＢｂ]|[BbＢｂ][AaＡａ]|[AaＡａ]|[BbＢｂ])[\s\u3000]*$/, '');
+        // 3. スペースなしで末尾に直結した参加区分サフィックス（例: 羽賀AB, 本郷AB, 天天A, 永井Ｂ, MayAB）
+        //    英字名の末尾（Lina, Bob等）を誤除去しないよう、非英字の直後・全角英字・小文字直後の大文字AB/BAのみ対象
+        s = s.replace(/([^A-Za-z])(?:[AaＡａ][BbＢｂ]|[BbＢｂ][AaＡａ]|[AaＡａ]|[BbＢｂ])[\s\u3000]*$/, '$1');
+        s = s.replace(/(?:[Ａａ][Ｂｂ]|[Ｂｂ][Ａａ]|[Ａａ]|[Ｂｂ])[\s\u3000]*$/, '');
+        s = s.replace(/([a-z])(?:AB|BA)[\s\u3000]*$/, '$1');
+        s = s.trim();
+        return s || original;
+      }
+
       function parseWechatRecruit(rawText) {
         const text = String(rawText || '').replace(/\r\n/g, '\n');
         let sessionNumber = null, unitFee = null, dateIso = null, courtCount = null, courtLabels = [];
@@ -1726,7 +1743,8 @@
           let rest = m[2].trim();
           if (!rest || /^(コート|先着|時間|会費)/.test(rest)) continue;
           let isFirstTime = /[（(]\s*初(?:参加)?\s*[）)]/.test(rest);
-          let cleanName = rest.replace(/\s*[（(]\s*初(?:参加)?\s*[）)]\s*/g, '').trim();
+          let cleanName = rest.replace(/\s*[（(]\s*初(?:参加)?\s*[）)]\s*/g, ' ').trim();
+          cleanName = stripDivisionSuffix(cleanName);
           if (!cleanName) continue;
           const key = cleanName.toLowerCase();
           if (seen.has(key)) continue;
@@ -1746,7 +1764,8 @@
         let s = String(raw || '').trim();
         if (!s || /^計\s*\d+/.test(s)) return null;
         const isFirstTime = /[（(]\s*初(?:参加)?\s*[）)]/.test(s);
-        s = s.replace(/\s*[（(]\s*初(?:参加)?\s*[）)]\s*/g, '').trim();
+        s = s.replace(/\s*[（(]\s*初(?:参加)?\s*[）)]\s*/g, ' ').trim();
+        s = stripDivisionSuffix(s);
         if (!s) return null;
         return { name: s, isFirstTime };
       }
