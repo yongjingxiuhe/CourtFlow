@@ -1052,7 +1052,7 @@
       }
 
       function createFreshState() {
-        const master = SAMPLE_MASTER.map(p => ({ reading: '', ...p }));
+        const master = SAMPLE_MASTER.map(p => ({ reading: '', updatedAt: 0, ...p }));
         const participants = {};
         let order = 1;
         master.forEach(p => {
@@ -1092,8 +1092,106 @@
           practiceLogs: SAMPLE_LOGS.map(l => ({ ...l, participants: l.participants.map(x => ({ ...x })) })),
           masterPairRules: [],
           accountingHistory: [],
+          mergeHistory: [],
           settings: createDefaultSettings()
         };
+      }
+
+      function compactMergeHistory(entries) {
+        const result = [];
+        const sorted = [...(entries || [])].sort((a, b) => (Number(a?.at) || 0) - (Number(b?.at) || 0));
+        for (const raw of sorted) {
+          const from = String(raw?.from || '').trim();
+          const to = String(raw?.to || '').trim();
+          const at = (typeof raw?.at === 'number' && isFinite(raw.at) && raw.at >= 0) ? Math.floor(raw.at) : 0;
+          if (!from || !to || from.toLowerCase() === to.toLowerCase()) continue;
+          const fromKey = from.toLowerCase();
+          const toKey = to.toLowerCase();
+
+          for (let i = result.length - 1; i >= 0; i--) {
+            if (result[i].to.toLowerCase() === fromKey) {
+              if (result[i].from.toLowerCase() === toKey) {
+                result.splice(i, 1);
+              } else {
+                result[i].to = to;
+                if (at > result[i].at) result[i].at = at;
+              }
+            }
+          }
+
+          const exIdx = result.findIndex(r => r.from.toLowerCase() === fromKey);
+          if (exIdx >= 0) {
+            result[exIdx] = { from, to, at: Math.max(result[exIdx].at, at) };
+          } else {
+            result.push({ from, to, at });
+          }
+        }
+        return result;
+      }
+
+      function sanitizeMergeHistory(list) {
+        if (!Array.isArray(list)) return [];
+        const valid = [];
+        for (const item of list) {
+          if (!item || typeof item !== 'object') continue;
+          const from = String(item.from || '').trim();
+          const to = String(item.to || '').trim();
+          const at = (typeof item.at === 'number' && isFinite(item.at) && item.at >= 0) ? Math.floor(item.at) : 0;
+          if (!from || !to || from.toLowerCase() === to.toLowerCase()) continue;
+          valid.push({ from, to, at });
+        }
+        return compactMergeHistory(valid);
+      }
+
+      function resolveFinalMergeTarget(name, history) {
+        const start = String(name || '').trim();
+        if (!start || !Array.isArray(history) || !history.length) return start;
+        const map = new Map();
+        const sorted = [...history].sort((a, b) => (Number(a?.at) || 0) - (Number(b?.at) || 0));
+        for (const item of sorted) {
+          const f = String(item?.from || '').trim();
+          const t = String(item?.to || '').trim();
+          if (!f || !t || f.toLowerCase() === t.toLowerCase()) continue;
+          map.set(f.toLowerCase(), t);
+        }
+        let cur = start;
+        const visited = new Set([cur.toLowerCase()]);
+        while (map.has(cur.toLowerCase())) {
+          const next = map.get(cur.toLowerCase());
+          const nextKey = next.toLowerCase();
+          if (visited.has(nextKey)) break;
+          visited.add(nextKey);
+          cur = next;
+        }
+        return cur;
+      }
+
+      function recordMergeHistory(fromName, toName, at = Date.now()) {
+        const from = String(fromName || '').trim();
+        const to = String(toName || '').trim();
+        if (!from || !to || from.toLowerCase() === to.toLowerCase()) return;
+        if (!Array.isArray(state.mergeHistory)) state.mergeHistory = [];
+        state.mergeHistory.push({ from, to, at: Math.floor(at) });
+        state.mergeHistory = compactMergeHistory(state.mergeHistory);
+      }
+
+      function syncParticipantAttrToMaster(participantId, patch, ts = Date.now()) {
+        const p = state.session?.participants?.[participantId];
+        const m = state.master.find(x => x.id === participantId);
+        let changed = false;
+        const oldName = m ? m.name : (p ? p.name : '');
+        for (const key of ['name', 'reading', 'gender', 'skill']) {
+          if (patch[key] === undefined) continue;
+          if (p && p[key] !== patch[key]) { p[key] = patch[key]; changed = true; }
+          if (m && m[key] !== patch[key]) { m[key] = patch[key]; changed = true; }
+        }
+        if (m && changed) {
+          m.updatedAt = Math.floor(ts);
+          if (patch.name !== undefined && oldName && oldName !== patch.name) {
+            recordMergeHistory(oldName, patch.name, ts);
+          }
+        }
+        return changed;
       }
 
       function normalizeState(parsed) {
@@ -1101,6 +1199,7 @@
         if (!Array.isArray(parsed.practiceLogs)) parsed.practiceLogs = [];
         if (!Array.isArray(parsed.masterPairRules)) parsed.masterPairRules = [];
         if (!Array.isArray(parsed.accountingHistory)) parsed.accountingHistory = [];
+        parsed.mergeHistory = sanitizeMergeHistory(parsed.mergeHistory);
         const defSet = createDefaultSettings();
         parsed.settings = {
           warnMinutes: typeof parsed.settings?.warnMinutes === 'number' ? parsed.settings.warnMinutes : defSet.warnMinutes,
@@ -1140,7 +1239,10 @@
         }
         if (!Array.isArray(parsed.session.pairRules)) parsed.session.pairRules = [];
         if (!Array.isArray(parsed.session.history)) parsed.session.history = [];
-        parsed.master.forEach(m => { if (typeof m.reading !== 'string') m.reading = ''; });
+        parsed.master.forEach(m => {
+          if (typeof m.reading !== 'string') m.reading = '';
+          if (typeof m.updatedAt !== 'number' || !isFinite(m.updatedAt) || m.updatedAt < 0) m.updatedAt = 0;
+        });
         if (parsed.session && parsed.session.participants) {
           Object.values(parsed.session.participants).forEach(p => {
             if (typeof p.reading !== 'string') {
@@ -2088,30 +2190,126 @@
         return ratings;
       }
 
+      function applyMergeHistoryToMatchFlowState(mfState, history) {
+        if (!mfState || !Array.isArray(mfState.memberMaster) || !Array.isArray(history) || !history.length) return 0;
+        let merged = 0;
+        const compacted = compactMergeHistory(history);
+        const renameInMap = (obj, oldKey, newKey, preferDst = true) => {
+          if (!obj || typeof obj !== 'object' || oldKey === newKey) return;
+          if (obj[oldKey] === undefined) return;
+          if (!preferDst || obj[newKey] === undefined || obj[newKey] === '') {
+            obj[newKey] = obj[oldKey];
+          }
+          delete obj[oldKey];
+        };
+        for (const item of compacted) {
+          const fromKey = item.from.toLowerCase();
+          const toKey = item.to.toLowerCase();
+          if (fromKey === toKey) continue;
+          const srcName = mfState.memberMaster.find(n => String(n || '').trim().toLowerCase() === fromKey);
+          if (!srcName) continue;
+          const dstName = mfState.memberMaster.find(n => String(n || '').trim().toLowerCase() === toKey) || item.to;
+          if (srcName === dstName) continue;
+
+          if (mfState.memberMaster.some(n => String(n || '').trim().toLowerCase() === toKey)) {
+            mfState.memberMaster = mfState.memberMaster.filter(n => n !== srcName);
+          } else {
+            mfState.memberMaster = mfState.memberMaster.map(n => n === srcName ? dstName : n);
+          }
+          renameInMap(mfState.memberGenders, srcName, dstName, true);
+          renameInMap(mfState.memberReadings, srcName, dstName, true);
+          renameInMap(mfState.initialRatings, srcName, dstName, true);
+          renameInMap(mfState.memberTeams, srcName, dstName, true);
+          if (mfState.memberUpdatedAt && typeof mfState.memberUpdatedAt === 'object') {
+            const srcTs = Number(mfState.memberUpdatedAt[srcName]) || 0;
+            const dstTs = Number(mfState.memberUpdatedAt[dstName]) || 0;
+            mfState.memberUpdatedAt[dstName] = Math.max(srcTs, dstTs, Number(item.at) || 0);
+            delete mfState.memberUpdatedAt[srcName];
+          }
+          for (const arrKey of ['selectedAttendees', 'lastAttendees']) {
+            if (Array.isArray(mfState[arrKey])) {
+              mfState[arrKey] = Array.from(new Set(mfState[arrKey].map(n => n === srcName ? dstName : n)));
+            }
+          }
+          merged++;
+        }
+        return merged;
+      }
+
       function importMembersFromMatchFlowData(mfState) {
         if (!mfState || !Array.isArray(mfState.memberMaster)) {
           showToast('MatchFlowのメンバーデータが見つかりません', 'warn');
           return;
         }
+        const mfMergeHist = sanitizeMergeHistory(mfState.memberMergeHistory || mfState.mergeHistory || []);
+        const combinedHist = compactMergeHistory([...(state.mergeHistory || []), ...mfMergeHist]);
+        let merged = 0;
+
+        // 1. Apply MatchFlow's merge/rename history to CourtFlow safely
+        for (const item of mfMergeHist) {
+          const finalDst = resolveFinalMergeTarget(item.to, combinedHist);
+          const fromKey = item.from.toLowerCase();
+          const matchedMaster = state.master.find(m => m.name.trim().toLowerCase() === fromKey);
+          const matchedToday = Object.values(state.session.participants || {}).find(p => p.name.trim().toLowerCase() === fromKey);
+          const matchedLogName = (() => {
+            for (const l of (state.practiceLogs || [])) {
+              const p = (l.participants || []).find(x => x.name.trim().toLowerCase() === fromKey);
+              if (p) return p.name;
+            }
+            return null;
+          })();
+          const actualSrc = matchedMaster?.name || matchedToday?.name || matchedLogName || null;
+          if (actualSrc && actualSrc.toLowerCase() !== finalDst.toLowerCase()) {
+            if (executeNameMerge(actualSrc, finalDst, { silent: true, at: item.at || Date.now() })) {
+              merged++;
+            }
+          } else {
+            recordMergeHistory(item.from, finalDst, item.at || Date.now());
+          }
+        }
+        state.mergeHistory = compactMergeHistory([...(state.mergeHistory || []), ...mfMergeHist]);
+
+        // 2. Sync members with Last-Write-Wins (updatedAt) & rating rounding (1-10)
         const curRatings = computeMatchFlowCurrentRatings(mfState);
         const genders = mfState.memberGenders || {};
         const readings = mfState.memberReadings || {};
+        const mfUpdatedAt = (mfState.memberUpdatedAt && typeof mfState.memberUpdatedAt === 'object') ? mfState.memberUpdatedAt : {};
         let added = 0, updated = 0, readingSynced = 0;
 
         mfState.memberMaster.forEach(rawName => {
           const name = String(rawName || '').trim();
           if (!name) return;
-          const key = name.toLowerCase();
+          const resolvedName = resolveFinalMergeTarget(name, state.mergeHistory);
+          const key = resolvedName.toLowerCase();
           const mfGender = genders[name] === 'F' ? 'F' : (genders[name] === 'M' ? 'M' : null);
           const mfSkill = clampSkill10(curRatings[name] ?? 5.0);
           const mfReading = typeof readings[name] === 'string' ? readings[name].trim() : '';
+          const mfTs = (typeof mfUpdatedAt[name] === 'number' && isFinite(mfUpdatedAt[name]) && mfUpdatedAt[name] > 0)
+            ? Math.floor(mfUpdatedAt[name]) : 0;
+
           const ex = state.master.find(m => m.name.trim().toLowerCase() === key);
           if (ex) {
-            if (mfGender) ex.gender = mfGender;
-            ex.skill = mfSkill;
-            if (mfReading) {
-              ex.reading = mfReading;
-              readingSynced++;
+            const cfTs = (typeof ex.updatedAt === 'number' && isFinite(ex.updatedAt) && ex.updatedAt > 0) ? ex.updatedAt : 0;
+            const mfWins = (mfTs > 0 && cfTs > 0) ? (mfTs > cfTs)
+              : (mfTs > 0 && cfTs === 0) ? true
+              : (cfTs > 0 && mfTs === 0) ? false
+              : true; // both 0: preserve legacy pull behavior
+
+            if (mfWins) {
+              if (mfGender) ex.gender = mfGender;
+              ex.skill = mfSkill;
+              if (mfReading) {
+                ex.reading = mfReading;
+                readingSynced++;
+              }
+              if (mfTs > cfTs) ex.updatedAt = mfTs;
+            } else {
+              // CourtFlow is newer: keep CourtFlow values, only fill missing/empty fields
+              if (!ex.gender && mfGender) ex.gender = mfGender;
+              if (!ex.reading && mfReading) {
+                ex.reading = mfReading;
+                readingSynced++;
+              }
             }
             if (state.session.participants[ex.id]) {
               state.session.participants[ex.id].gender = ex.gender;
@@ -2120,14 +2318,18 @@
             }
             updated++;
           } else {
-            state.master.push({ id: uid('m'), name, gender: mfGender || 'M', skill: mfSkill, reading: mfReading });
+            state.master.push({
+              id: uid('m'), name: resolvedName, gender: mfGender || 'M',
+              skill: mfSkill, reading: mfReading, updatedAt: mfTs
+            });
             if (mfReading) readingSynced++;
             added++;
           }
         });
         saveState();
         renderApp();
-        showToast(`MatchFlowから同期完了（新規${added}名・更新${updated}名・読み${readingSynced}件）`);
+        const mergeSuffix = merged ? `・統合${merged}件` : '';
+        showToast(`MatchFlowから同期完了（新規${added}名・更新${updated}名・読み${readingSynced}件${mergeSuffix}）`);
       }
 
       function syncFromMatchFlowLocal() {
@@ -2155,18 +2357,49 @@
           if (!mfState.memberGenders) mfState.memberGenders = {};
           if (!mfState.memberReadings || typeof mfState.memberReadings !== 'object') mfState.memberReadings = {};
           if (!mfState.initialRatings) mfState.initialRatings = {};
+          if (!mfState.memberUpdatedAt || typeof mfState.memberUpdatedAt !== 'object') mfState.memberUpdatedAt = {};
+
+          const mergedHist = compactMergeHistory([
+            ...sanitizeMergeHistory(mfState.memberMergeHistory || mfState.mergeHistory || []),
+            ...(state.mergeHistory || [])
+          ]);
+          const mergedCount = applyMergeHistoryToMatchFlowState(mfState, mergedHist);
+          mfState.memberMergeHistory = mergedHist;
 
           let added = 0, updated = 0, readingSynced = 0;
           state.master.forEach(m => {
             const name = String(m.name || '').trim();
             if (!name) return;
             const rd = typeof m.reading === 'string' ? m.reading.trim() : '';
+            const cfTs = (typeof m.updatedAt === 'number' && isFinite(m.updatedAt) && m.updatedAt > 0) ? Math.floor(m.updatedAt) : 0;
             const exName = mfState.memberMaster.find(n => n.trim().toLowerCase() === name.toLowerCase());
             if (exName) {
-              if (m.gender === 'M' || m.gender === 'F') mfState.memberGenders[exName] = m.gender;
-              if (rd) {
-                mfState.memberReadings[exName] = rd;
-                readingSynced++;
+              const mfTs = (typeof mfState.memberUpdatedAt[exName] === 'number' && isFinite(mfState.memberUpdatedAt[exName]) && mfState.memberUpdatedAt[exName] > 0)
+                ? Math.floor(mfState.memberUpdatedAt[exName]) : 0;
+              const cfWins = (cfTs > 0 && mfTs > 0) ? (cfTs >= mfTs)
+                : (cfTs > 0 && mfTs === 0) ? true
+                : (mfTs > 0 && cfTs === 0) ? false
+                : true;
+
+              if (cfWins) {
+                if (m.gender === 'M' || m.gender === 'F') mfState.memberGenders[exName] = m.gender;
+                if (rd) {
+                  mfState.memberReadings[exName] = rd;
+                  readingSynced++;
+                }
+                if (cfTs > mfTs) mfState.memberUpdatedAt[exName] = cfTs;
+              } else {
+                // MatchFlow is newer: fill only empty fields
+                if (!mfState.memberGenders[exName] && (m.gender === 'M' || m.gender === 'F')) {
+                  mfState.memberGenders[exName] = m.gender;
+                }
+                if (!mfState.memberReadings[exName] && rd) {
+                  mfState.memberReadings[exName] = rd;
+                  readingSynced++;
+                }
+              }
+              if (mfState.initialRatings[exName] === undefined) {
+                mfState.initialRatings[exName] = clampSkill10(m.skill);
               }
               updated++;
             } else {
@@ -2177,11 +2410,13 @@
                 readingSynced++;
               }
               mfState.initialRatings[name] = clampSkill10(m.skill);
+              mfState.memberUpdatedAt[name] = cfTs;
               added++;
             }
           });
           localStorage.setItem(found.key, JSON.stringify(mfState));
-          showToast(`MatchFlowへ反映完了（新規${added}名・更新${updated}名・読み${readingSynced}件 / 既存レート保護）`);
+          const mergeSuffix = mergedCount ? `・統合${mergedCount}件` : '';
+          showToast(`MatchFlowへ反映完了（新規${added}名・更新${updated}名・読み${readingSynced}件${mergeSuffix} / 既存レート保護）`);
         } catch (e) {
           showToast('MatchFlowへの反映に失敗しました', 'error');
         }
@@ -2609,11 +2844,11 @@
           const gender = document.getElementById('emGender').value;
           const skill = +document.getElementById('emSkill').value;
           if (!name) { showToast('名前を入力してください', 'warn'); return; }
+          const now = Date.now();
           if (t) {
-            t.name = name; t.reading = reading; t.gender = gender; t.skill = skill;
-            if (state.session.participants[t.id]) { Object.assign(state.session.participants[t.id], { name, reading, gender, skill }); }
+            syncParticipantAttrToMaster(t.id, { name, reading, gender, skill }, now);
           } else {
-            state.master.push({ id: uid('m'), name, reading, gender, skill });
+            state.master.push({ id: uid('m'), name, reading, gender, skill, updatedAt: now });
           }
           saveState(); closeModal(); renderApp(); showToast('保存しました');
         };
@@ -2698,7 +2933,7 @@
             let pid = e.matchedId, isGuest = false;
             if (!pid) {
               pid = uid(e.addToMaster ? 'm' : 'g');
-              if (e.addToMaster) state.master.push({ id: pid, name: e.name, reading: '', gender: e.gender, skill: e.skill });
+              if (e.addToMaster) state.master.push({ id: pid, name: e.name, reading: '', gender: e.gender, skill: e.skill, updatedAt: Date.now() });
               else isGuest = true;
             }
             if (state.session.participants[pid]) {
@@ -2892,7 +3127,7 @@
               if (addMaster) {
                 l.participants.forEach(p => {
                   if (!state.master.some(m => m.name.trim().toLowerCase() === p.name.toLowerCase())) {
-                    state.master.push({ id: uid('m'), name: p.name, reading: '', gender: 'M', skill: 5 });
+                    state.master.push({ id: uid('m'), name: p.name, reading: '', gender: 'M', skill: 5, updatedAt: 0 });
                   }
                 });
               }
@@ -2993,16 +3228,18 @@
         return out;
       }
 
-      function executeNameMerge(srcName, dstName) {
+      function executeNameMerge(srcName, dstName, opts = {}) {
+        const silent = !!opts.silent;
+        const mergeAt = (typeof opts.at === 'number' && isFinite(opts.at) && opts.at > 0) ? Math.floor(opts.at) : Date.now();
         if (!srcName || !dstName || srcName === dstName) {
-          showToast('統合元と統合先には異なる名前を指定してください', 'warn');
+          if (!silent) showToast('統合元と統合先には異なる名前を指定してください', 'warn');
           return false;
         }
         const todayValues = Object.values(state.session.participants || {});
         const srcTodayList = todayValues.filter(p => p.name === srcName);
         const dstTodayList = todayValues.filter(p => p.name === dstName);
         if (srcTodayList.some(p => p.status === 'playing') && dstTodayList.some(p => p.status === 'playing')) {
-          showToast('両方の名前が現在試合中のため統合できません。試合終了後に実行してください', 'warn');
+          if (!silent) showToast('両方の名前が現在試合中のため統合できません。試合終了後に実行してください', 'warn');
           return false;
         }
 
@@ -3034,9 +3271,11 @@
 
         if (srcMaster && !dstMaster) {
           srcMaster.name = dstName;
+          srcMaster.updatedAt = Math.max(Number(srcMaster.updatedAt) || 0, mergeAt);
           dstMaster = srcMaster;
         } else if (srcMaster && dstMaster) {
           if (!dstMaster.reading && srcMaster.reading) dstMaster.reading = srcMaster.reading;
+          dstMaster.updatedAt = Math.max(Number(dstMaster.updatedAt) || 0, Number(srcMaster.updatedAt) || 0, mergeAt);
           idReplacements.set(srcMaster.id, dstMaster.id);
           state.master = state.master.filter(m => m.id !== srcMaster.id);
           state.masterPairRules = dedupePairRules((state.masterPairRules || []).map(r => ({
@@ -3044,6 +3283,8 @@
             p1: r.p1 === srcMaster.id ? dstMaster.id : r.p1,
             p2: r.p2 === srcMaster.id ? dstMaster.id : r.p2
           })));
+        } else if (dstMaster) {
+          dstMaster.updatedAt = Math.max(Number(dstMaster.updatedAt) || 0, mergeAt);
         }
 
         // 3. Update today's session.participants, courts, history, session.pairRules
@@ -3077,6 +3318,9 @@
             dstParticipant.matchCount = Math.max(dstParticipant.matchCount, sp.matchCount);
             dstParticipant.isFirstTime = dstParticipant.isFirstTime || !!sp.isFirstTime;
             dstParticipant.feePaid = dstParticipant.feePaid || !!sp.feePaid;
+            if (!dstParticipant.reading && (sp.reading || dstMaster?.reading)) {
+              dstParticipant.reading = dstMaster?.reading || sp.reading || '';
+            }
             if (!dstParticipant.feeNote && sp.feeNote) dstParticipant.feeNote = sp.feeNote;
             if (sp.status === 'playing' && dstParticipant.status !== 'playing') {
               dstParticipant.status = 'playing';
@@ -3101,11 +3345,15 @@
           }
         });
 
+        recordMergeHistory(srcName, dstName, mergeAt);
+
         // Reset undoStack to keep master/session consistency after ID/name merge
         undoStack = [];
-        saveState();
-        renderApp();
-        showToast(`「${srcName}」を「${dstName}」に統合しました（過去ログ${updatedLogs}件更新）`);
+        if (!silent) {
+          saveState();
+          renderApp();
+          showToast(`「${srcName}」を「${dstName}」に統合しました（過去ログ${updatedLogs}件更新）`);
+        }
         return true;
       }
 
