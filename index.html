@@ -616,6 +616,107 @@
       font-size: 10px;
       flex-shrink: 0;
     }
+
+    /* Flow-series Unified Accordion / Collapsible Cards */
+    .tab-collapse-bar {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    details.acc-card {
+      background: var(--white);
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 12px;
+      overflow: hidden;
+    }
+    details.acc-card.acc-card-emerald {
+      background: linear-gradient(135deg, #ecfdf5, #f0fdfa);
+      border-color: #99f6e4;
+    }
+    details.acc-card.acc-card-blue {
+      background: linear-gradient(135deg, #eff6ff, #f0f9ff);
+      border-color: #bae6fd;
+    }
+    details.acc-card.acc-card-border-emerald {
+      border-color: var(--emerald-500);
+    }
+    details.acc-card.acc-card-danger {
+      border-color: #fecaca;
+    }
+    details.acc-card > summary {
+      list-style: none;
+      padding: 12px 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--navy-900);
+      user-select: none;
+      transition: background 0.15s ease;
+    }
+    details.acc-card > summary:hover {
+      background: rgba(15, 23, 42, 0.025);
+    }
+    details.acc-card > summary::-webkit-details-marker {
+      display: none;
+    }
+    details.acc-card > summary::after {
+      content: "▼";
+      font-size: 11px;
+      color: var(--slate-500);
+      transition: transform 0.2s ease;
+      flex-shrink: 0;
+    }
+    details.acc-card[open] > summary::after {
+      transform: rotate(180deg);
+    }
+    details.acc-card[open] > summary {
+      border-bottom: 1px solid var(--slate-200);
+    }
+    details.acc-card.acc-card-emerald[open] > summary {
+      border-bottom-color: rgba(153, 246, 228, 0.8);
+    }
+    details.acc-card.acc-card-blue[open] > summary {
+      border-bottom-color: rgba(186, 230, 253, 0.8);
+    }
+    details.acc-card.acc-card-danger[open] > summary {
+      border-bottom-color: #fecaca;
+    }
+    .acc-summary-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .acc-summary-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      margin-left: auto;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .acc-body {
+      padding: 12px 14px 14px;
+    }
+    .acc-body.no-pad {
+      padding: 0;
+    }
+    details.acc-card[open] > .acc-body {
+      animation: accBodyFade 0.16s ease-out;
+    }
+    @keyframes accBodyFade {
+      from { opacity: 0; transform: translateY(-2px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
     .acc-charge-calc-box {
       background: var(--slate-50);
       border: 1px solid var(--slate-200);
@@ -857,6 +958,71 @@
       'use strict';
 
       const STORAGE_KEY = 'courtflow_v3';
+      const COLLAPSE_STORAGE_KEY = 'courtflow_v3_collapsed';
+
+      function roundSkill(val, fallback = 5) {
+        const n = Number(val);
+        if (!Number.isFinite(n)) return fallback;
+        const clamped = Math.max(1, Math.min(10, n));
+        return Math.round(clamped * 100) / 100;
+      }
+
+      function formatSkill(val) {
+        return roundSkill(val).toFixed(2);
+      }
+
+      function loadCollapsedMap() {
+        try {
+          const raw = localStorage.getItem(COLLAPSE_STORAGE_KEY);
+          if (!raw) return {};
+          const parsed = JSON.parse(raw);
+          return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+        } catch (e) {
+          return {};
+        }
+      }
+
+      let collapsedSections = loadCollapsedMap();
+
+      function saveCollapsedMap() {
+        try { localStorage.setItem(COLLAPSE_STORAGE_KEY, JSON.stringify(collapsedSections)); } catch (e) {}
+      }
+
+      function isSectionOpen(key, defaultOpen = true) {
+        if (Object.prototype.hasOwnProperty.call(collapsedSections, key)) {
+          return !collapsedSections[key];
+        }
+        return defaultOpen;
+      }
+
+      function setSectionOpen(key, isOpen) {
+        collapsedSections[key] = !isOpen;
+        if (key === 'acc_participants') ui.accParticipantsCollapsed = !isOpen;
+        saveCollapsedMap();
+      }
+
+      function renderCollapseBar(tabKey) {
+        return `
+          <div class="tab-collapse-bar">
+            <button type="button" class="btn btn-outline btn-xs" data-acc-all="close" data-acc-tab="${tabKey}">▲ すべて折りたたむ</button>
+            <button type="button" class="btn btn-outline btn-xs" data-acc-all="open" data-acc-tab="${tabKey}">▼ すべて展開する</button>
+          </div>
+        `;
+      }
+
+      function wrapAccCard(key, titleHtml, bodyHtml, opts = {}) {
+        const { badgeHtml = '', cardClass = '', bodyClass = '', defaultOpen = true } = opts;
+        const openAttr = isSectionOpen(key, defaultOpen) ? ' open' : '';
+        return `
+          <details class="acc-card ${cardClass}" data-acc-key="${key}"${openAttr}>
+            <summary>
+              <span class="acc-summary-title">${titleHtml}</span>
+              ${badgeHtml ? `<span class="acc-summary-right">${badgeHtml}</span>` : ''}
+            </summary>
+            <div class="acc-body ${bodyClass}">${bodyHtml}</div>
+          </details>
+        `;
+      }
       const MAX_UNDO = 20;
       const WEEKDAYS_JA = ['日', '月', '火', '水', '木', '金', '土'];
 
@@ -1179,16 +1345,35 @@
         const p = state.session?.participants?.[participantId];
         const m = state.master.find(x => x.id === participantId);
         let changed = false;
+        const changedFields = [];
         const oldName = m ? m.name : (p ? p.name : '');
         for (const key of ['name', 'reading', 'gender', 'skill']) {
           if (patch[key] === undefined) continue;
-          if (p && p[key] !== patch[key]) { p[key] = patch[key]; changed = true; }
-          if (m && m[key] !== patch[key]) { m[key] = patch[key]; changed = true; }
+          const nextVal = key === 'skill' ? roundSkill(patch[key]) : patch[key];
+          let fieldChanged = false;
+          if (p) {
+            const diffP = key === 'skill'
+              ? Math.abs(roundSkill(p.skill) - nextVal) >= 0.005
+              : (p[key] !== nextVal);
+            if (diffP) { p[key] = nextVal; changed = true; fieldChanged = true; }
+          }
+          if (m) {
+            const diffM = key === 'skill'
+              ? Math.abs(roundSkill(m.skill) - nextVal) >= 0.005
+              : (m[key] !== nextVal);
+            if (diffM) { m[key] = nextVal; changed = true; fieldChanged = true; }
+          }
+          if (fieldChanged && (key === 'reading' || key === 'gender' || key === 'skill')) {
+            changedFields.push(key);
+          }
         }
         if (m && changed) {
-          m.updatedAt = Math.floor(ts);
+          const tsInt = Math.floor(ts);
+          m.updatedAt = tsInt;
+          if (!m.fieldUpdatedAt || typeof m.fieldUpdatedAt !== 'object') m.fieldUpdatedAt = {};
+          changedFields.forEach(fk => { m.fieldUpdatedAt[fk] = tsInt; });
           if (patch.name !== undefined && oldName && oldName !== patch.name) {
-            recordMergeHistory(oldName, patch.name, ts);
+            recordMergeHistory(oldName, patch.name, tsInt);
           }
         }
         return changed;
@@ -1240,11 +1425,14 @@
         if (!Array.isArray(parsed.session.pairRules)) parsed.session.pairRules = [];
         if (!Array.isArray(parsed.session.history)) parsed.session.history = [];
         parsed.master.forEach(m => {
+          m.skill = roundSkill(m.skill);
           if (typeof m.reading !== 'string') m.reading = '';
           if (typeof m.updatedAt !== 'number' || !isFinite(m.updatedAt) || m.updatedAt < 0) m.updatedAt = 0;
+          if (!m.fieldUpdatedAt || typeof m.fieldUpdatedAt !== 'object') m.fieldUpdatedAt = {};
         });
         if (parsed.session && parsed.session.participants) {
           Object.values(parsed.session.participants).forEach(p => {
+            p.skill = roundSkill(p.skill);
             if (typeof p.reading !== 'string') {
               const mm = parsed.master.find(x => x.id === p.id);
               p.reading = mm ? (mm.reading || '') : '';
@@ -1454,9 +1642,9 @@
             pen += recentPen(p.id);
             if (p.consecutiveRests > maxRest) maxRest = p.consecutiveRests;
           }
-          const sumA = tA[0].skill + tA[1].skill;
-          const sumB = tB[0].skill + tB[1].skill;
-          const skillDiff = Math.abs(sumA - sumB);
+          const sumA = Math.round((roundSkill(tA[0].skill) + roundSkill(tA[1].skill)) * 100) / 100;
+          const sumB = Math.round((roundSkill(tB[0].skill) + roundSkill(tB[1].skill)) * 100) / 100;
+          const skillDiff = Math.round(Math.abs(sumA - sumB) * 100) / 100;
           pen += skillDiff * 14;
 
           const mA = (tA[0].gender === 'M' ? 1 : 0) + (tA[1].gender === 'M' ? 1 : 0);
@@ -1778,7 +1966,12 @@
         const acc = state.accounting;
         const s = computeAccounting();
         const dt = parseIsoDate(acc.date);
-        const names = s.ordered.map(p => p.isFirstTime ? `${p.name}(初参加)` : p.name).join('、');
+        const isNagai = p => String(p?.name || '').replace(/[\s\u3000]+/g, '') === '永井';
+        const reportOrdered = [
+          ...s.ordered.filter(p => !isNagai(p)),
+          ...s.ordered.filter(p => isNagai(p))
+        ];
+        const names = reportOrdered.map(p => p.isFirstTime ? `${p.name}(初参加)` : p.name).join('、');
 
         const lines = [
           `${dt.y}年${dt.m}月${dt.d}日(${dt.w})の練習(${acc.sessionNumber}回目)の参加者。`,
@@ -1855,7 +2048,7 @@
           entries.push({
             name: matched ? matched.name : cleanName,
             isFirstTime, matchedId: matched ? matched.id : null,
-            gender: matched ? matched.gender : 'M', skill: matched ? matched.skill : 5,
+            gender: matched ? matched.gender : 'M', skill: matched ? roundSkill(matched.skill) : 5,
             addToMaster: !matched
           });
         }
@@ -2146,9 +2339,57 @@
       }
 
       function clampSkill10(val) {
-        const n = Math.round(Number(val));
-        if (isNaN(n)) return 5;
-        return Math.max(1, Math.min(10, n));
+        return roundSkill(val, 5);
+      }
+
+      function parseSyncTs(val) {
+        if (typeof val === 'number' && Number.isFinite(val) && val > 0) return Math.floor(val);
+        if (typeof val === 'string' && val.trim()) {
+          const n = Number(val);
+          if (Number.isFinite(n) && n > 0) return Math.floor(n);
+          const d = Date.parse(val);
+          if (Number.isFinite(d) && d > 0) return Math.floor(d);
+        }
+        return 0;
+      }
+
+      function extractMfMetaTs(mfUpdatedAtMap, name, field) {
+        if (!mfUpdatedAtMap || typeof mfUpdatedAtMap !== 'object') return 0;
+        const entry = mfUpdatedAtMap[name];
+        if (typeof entry === 'number') return parseSyncTs(entry);
+        if (entry && typeof entry === 'object') {
+          if (field && field !== 'updatedAt') {
+            const ft = parseSyncTs(entry[field + 'At'] ?? entry[field]);
+            if (ft > 0) return ft;
+          }
+          return parseSyncTs(entry.updatedAt);
+        }
+        return 0;
+      }
+
+      function ensureMfMetaObj(mfUpdatedAtMap, name) {
+        const cur = mfUpdatedAtMap[name];
+        if (cur && typeof cur === 'object' && !Array.isArray(cur)) {
+          cur.updatedAt = parseSyncTs(cur.updatedAt);
+          cur.readingAt = parseSyncTs(cur.readingAt);
+          cur.genderAt = parseSyncTs(cur.genderAt);
+          cur.skillAt = parseSyncTs(cur.skillAt);
+          return cur;
+        }
+        const base = parseSyncTs(cur);
+        const obj = { updatedAt: base, readingAt: base, genderAt: base, skillAt: base };
+        mfUpdatedAtMap[name] = obj;
+        return obj;
+      }
+
+      function extractCfFieldTs(m, field) {
+        if (!m || typeof m !== 'object') return 0;
+        const fm = (m.fieldUpdatedAt && typeof m.fieldUpdatedAt === 'object') ? m.fieldUpdatedAt : null;
+        if (field && fm && fm[field] !== undefined) {
+          const ft = parseSyncTs(fm[field]);
+          if (ft > 0) return ft;
+        }
+        return parseSyncTs(m.updatedAt);
       }
 
       function computeMatchFlowCurrentRatings(mfState) {
@@ -2221,9 +2462,14 @@
           renameInMap(mfState.initialRatings, srcName, dstName, true);
           renameInMap(mfState.memberTeams, srcName, dstName, true);
           if (mfState.memberUpdatedAt && typeof mfState.memberUpdatedAt === 'object') {
-            const srcTs = Number(mfState.memberUpdatedAt[srcName]) || 0;
-            const dstTs = Number(mfState.memberUpdatedAt[dstName]) || 0;
-            mfState.memberUpdatedAt[dstName] = Math.max(srcTs, dstTs, Number(item.at) || 0);
+            const itemAt = parseSyncTs(item.at);
+            const mergedObj = {
+              updatedAt: Math.max(extractMfMetaTs(mfState.memberUpdatedAt, srcName, 'updatedAt'), extractMfMetaTs(mfState.memberUpdatedAt, dstName, 'updatedAt'), itemAt),
+              readingAt: Math.max(extractMfMetaTs(mfState.memberUpdatedAt, srcName, 'reading'), extractMfMetaTs(mfState.memberUpdatedAt, dstName, 'reading')),
+              genderAt: Math.max(extractMfMetaTs(mfState.memberUpdatedAt, srcName, 'gender'), extractMfMetaTs(mfState.memberUpdatedAt, dstName, 'gender')),
+              skillAt: Math.max(extractMfMetaTs(mfState.memberUpdatedAt, srcName, 'skill'), extractMfMetaTs(mfState.memberUpdatedAt, dstName, 'skill'))
+            };
+            mfState.memberUpdatedAt[dstName] = mergedObj;
             delete mfState.memberUpdatedAt[srcName];
           }
           for (const arrKey of ['selectedAttendees', 'lastAttendees']) {
@@ -2269,7 +2515,7 @@
         }
         state.mergeHistory = compactMergeHistory([...(state.mergeHistory || []), ...mfMergeHist]);
 
-        // 2. Sync members with Last-Write-Wins (updatedAt) & rating rounding (1-10)
+        // 2. Non-destructive Upsert with field-level LWW & 2-decimal rating sync
         const curRatings = computeMatchFlowCurrentRatings(mfState);
         const genders = mfState.memberGenders || {};
         const readings = mfState.memberReadings || {};
@@ -2282,45 +2528,76 @@
           const resolvedName = resolveFinalMergeTarget(name, state.mergeHistory);
           const key = resolvedName.toLowerCase();
           const mfGender = genders[name] === 'F' ? 'F' : (genders[name] === 'M' ? 'M' : null);
-          const mfSkill = clampSkill10(curRatings[name] ?? 5.0);
+          const mfSkill = roundSkill(curRatings[name] ?? 5.0);
           const mfReading = typeof readings[name] === 'string' ? readings[name].trim() : '';
-          const mfTs = (typeof mfUpdatedAt[name] === 'number' && isFinite(mfUpdatedAt[name]) && mfUpdatedAt[name] > 0)
-            ? Math.floor(mfUpdatedAt[name]) : 0;
+          const mfBaseTs = extractMfMetaTs(mfUpdatedAt, name, 'updatedAt');
+          const mfGenderTs = extractMfMetaTs(mfUpdatedAt, name, 'gender');
+          const mfReadingTs = extractMfMetaTs(mfUpdatedAt, name, 'reading');
+          const mfSkillTs = extractMfMetaTs(mfUpdatedAt, name, 'skill');
 
           const ex = state.master.find(m => m.name.trim().toLowerCase() === key);
           if (ex) {
-            const cfTs = (typeof ex.updatedAt === 'number' && isFinite(ex.updatedAt) && ex.updatedAt > 0) ? ex.updatedAt : 0;
-            const mfWins = (mfTs > 0 && cfTs > 0) ? (mfTs > cfTs)
-              : (mfTs > 0 && cfTs === 0) ? true
-              : (cfTs > 0 && mfTs === 0) ? false
-              : true; // both 0: preserve legacy pull behavior
+            if (!ex.fieldUpdatedAt || typeof ex.fieldUpdatedAt !== 'object') ex.fieldUpdatedAt = {};
+            let memberChanged = false;
 
-            if (mfWins) {
-              if (mfGender) ex.gender = mfGender;
+            // Gender LWW
+            if (mfGender) {
+              const cfGenderTs = extractCfFieldTs(ex, 'gender');
+              const genderWins = !ex.gender || (mfGenderTs > cfGenderTs) || (mfGenderTs === 0 && cfGenderTs === 0);
+              if (ex.gender !== mfGender && genderWins) {
+                ex.gender = mfGender;
+                if (mfGenderTs > 0) ex.fieldUpdatedAt.gender = mfGenderTs;
+                memberChanged = true;
+              }
+            }
+
+            // Reading LWW
+            if (mfReading) {
+              const cfReading = typeof ex.reading === 'string' ? ex.reading.trim() : '';
+              const cfReadingTs = extractCfFieldTs(ex, 'reading');
+              const readingWins = !cfReading || (mfReadingTs > cfReadingTs) || (mfReadingTs === 0 && cfReadingTs === 0);
+              if (cfReading !== mfReading && readingWins) {
+                ex.reading = mfReading;
+                if (mfReadingTs > 0) ex.fieldUpdatedAt.reading = mfReadingTs;
+                readingSynced++;
+                memberChanged = true;
+              }
+            }
+
+            // Skill LWW (2-decimal lossless, epsilon >= 0.005)
+            const curCfSkill = roundSkill(ex.skill);
+            const cfSkillTs = extractCfFieldTs(ex, 'skill');
+            const skillWins = (mfSkillTs > cfSkillTs) || (mfSkillTs === 0 && cfSkillTs === 0);
+            if (Math.abs(curCfSkill - mfSkill) >= 0.005 && skillWins) {
               ex.skill = mfSkill;
-              if (mfReading) {
-                ex.reading = mfReading;
-                readingSynced++;
-              }
-              if (mfTs > cfTs) ex.updatedAt = mfTs;
+              if (mfSkillTs > 0) ex.fieldUpdatedAt.skill = mfSkillTs;
+              memberChanged = true;
             } else {
-              // CourtFlow is newer: keep CourtFlow values, only fill missing/empty fields
-              if (!ex.gender && mfGender) ex.gender = mfGender;
-              if (!ex.reading && mfReading) {
-                ex.reading = mfReading;
-                readingSynced++;
-              }
+              ex.skill = curCfSkill;
+            }
+
+            if (memberChanged) {
+              ex.updatedAt = Math.max(parseSyncTs(ex.updatedAt), mfBaseTs);
+              updated++;
             }
             if (state.session.participants[ex.id]) {
               state.session.participants[ex.id].gender = ex.gender;
-              state.session.participants[ex.id].skill = ex.skill;
+              state.session.participants[ex.id].skill = roundSkill(ex.skill);
               state.session.participants[ex.id].reading = ex.reading || '';
             }
-            updated++;
           } else {
             state.master.push({
-              id: uid('m'), name: resolvedName, gender: mfGender || 'M',
-              skill: mfSkill, reading: mfReading, updatedAt: mfTs
+              id: uid('m'),
+              name: resolvedName,
+              gender: mfGender || 'M',
+              skill: mfSkill,
+              reading: mfReading,
+              updatedAt: mfBaseTs,
+              fieldUpdatedAt: {
+                reading: mfReading ? mfReadingTs : 0,
+                gender: mfGender ? mfGenderTs : 0,
+                skill: mfSkillTs
+              }
             });
             if (mfReading) readingSynced++;
             added++;
@@ -2366,42 +2643,65 @@
           const mergedCount = applyMergeHistoryToMatchFlowState(mfState, mergedHist);
           mfState.memberMergeHistory = mergedHist;
 
+          const curRatings = computeMatchFlowCurrentRatings(mfState);
           let added = 0, updated = 0, readingSynced = 0;
           state.master.forEach(m => {
             const name = String(m.name || '').trim();
             if (!name) return;
             const rd = typeof m.reading === 'string' ? m.reading.trim() : '';
-            const cfTs = (typeof m.updatedAt === 'number' && isFinite(m.updatedAt) && m.updatedAt > 0) ? Math.floor(m.updatedAt) : 0;
-            const exName = mfState.memberMaster.find(n => n.trim().toLowerCase() === name.toLowerCase());
+            const cfSkill = roundSkill(m.skill);
+            const cfBaseTs = extractCfFieldTs(m, 'updatedAt');
+            const cfGenderTs = extractCfFieldTs(m, 'gender');
+            const cfReadingTs = extractCfFieldTs(m, 'reading');
+            const cfSkillTs = extractCfFieldTs(m, 'skill');
+            const exName = mfState.memberMaster.find(n => String(n || '').trim().toLowerCase() === name.toLowerCase());
             if (exName) {
-              const mfTs = (typeof mfState.memberUpdatedAt[exName] === 'number' && isFinite(mfState.memberUpdatedAt[exName]) && mfState.memberUpdatedAt[exName] > 0)
-                ? Math.floor(mfState.memberUpdatedAt[exName]) : 0;
-              const cfWins = (cfTs > 0 && mfTs > 0) ? (cfTs >= mfTs)
-                : (cfTs > 0 && mfTs === 0) ? true
-                : (mfTs > 0 && cfTs === 0) ? false
-                : true;
+              const metaObj = ensureMfMetaObj(mfState.memberUpdatedAt, exName);
+              let memberChanged = false;
 
-              if (cfWins) {
-                if (m.gender === 'M' || m.gender === 'F') mfState.memberGenders[exName] = m.gender;
-                if (rd) {
-                  mfState.memberReadings[exName] = rd;
-                  readingSynced++;
-                }
-                if (cfTs > mfTs) mfState.memberUpdatedAt[exName] = cfTs;
-              } else {
-                // MatchFlow is newer: fill only empty fields
-                if (!mfState.memberGenders[exName] && (m.gender === 'M' || m.gender === 'F')) {
+              // Gender LWW
+              if (m.gender === 'M' || m.gender === 'F') {
+                const mfGender = mfState.memberGenders[exName] || '';
+                const mfGenderTs = extractMfMetaTs(mfState.memberUpdatedAt, exName, 'gender');
+                if (!mfGender || (mfGender !== m.gender && cfGenderTs > mfGenderTs)) {
                   mfState.memberGenders[exName] = m.gender;
+                  if (cfGenderTs > mfGenderTs) metaObj.genderAt = cfGenderTs;
+                  memberChanged = true;
                 }
-                if (!mfState.memberReadings[exName] && rd) {
+              }
+
+              // Reading LWW
+              if (rd) {
+                const mfRd = typeof mfState.memberReadings[exName] === 'string' ? mfState.memberReadings[exName].trim() : '';
+                const mfRdTs = extractMfMetaTs(mfState.memberUpdatedAt, exName, 'reading');
+                if (!mfRd || (mfRd !== rd && cfReadingTs > mfRdTs)) {
                   mfState.memberReadings[exName] = rd;
+                  if (cfReadingTs > mfRdTs) metaObj.readingAt = cfReadingTs;
                   readingSynced++;
+                  memberChanged = true;
                 }
               }
-              if (mfState.initialRatings[exName] === undefined) {
-                mfState.initialRatings[exName] = clampSkill10(m.skill);
+
+              // Skill / Rating LWW (2-decimal lossless, Elo-delta aware)
+              const mfInitR = (typeof mfState.initialRatings[exName] === 'number' && Number.isFinite(mfState.initialRatings[exName]))
+                ? roundSkill(mfState.initialRatings[exName]) : null;
+              const curMfR = roundSkill(curRatings[exName] ?? (mfInitR !== null ? mfInitR : 5.0));
+              const mfSkillTs = extractMfMetaTs(mfState.memberUpdatedAt, exName, 'skill');
+              if (mfInitR === null) {
+                mfState.initialRatings[exName] = cfSkill;
+                if (cfSkillTs > mfSkillTs) metaObj.skillAt = cfSkillTs;
+                memberChanged = true;
+              } else if (cfSkillTs > mfSkillTs && Math.abs(curMfR - cfSkill) >= 0.005) {
+                const eloDelta = curMfR - mfInitR;
+                mfState.initialRatings[exName] = roundSkill(cfSkill - eloDelta);
+                metaObj.skillAt = cfSkillTs;
+                memberChanged = true;
               }
-              updated++;
+
+              if (memberChanged) {
+                metaObj.updatedAt = Math.max(metaObj.updatedAt, cfBaseTs);
+                updated++;
+              }
             } else {
               mfState.memberMaster.push(name);
               if (m.gender === 'M' || m.gender === 'F') mfState.memberGenders[name] = m.gender;
@@ -2409,14 +2709,19 @@
                 mfState.memberReadings[name] = rd;
                 readingSynced++;
               }
-              mfState.initialRatings[name] = clampSkill10(m.skill);
-              mfState.memberUpdatedAt[name] = cfTs;
+              mfState.initialRatings[name] = cfSkill;
+              mfState.memberUpdatedAt[name] = {
+                updatedAt: cfBaseTs,
+                readingAt: rd ? cfReadingTs : 0,
+                genderAt: (m.gender === 'M' || m.gender === 'F') ? cfGenderTs : 0,
+                skillAt: cfSkillTs
+              };
               added++;
             }
           });
           localStorage.setItem(found.key, JSON.stringify(mfState));
           const mergeSuffix = mergedCount ? `・統合${mergedCount}件` : '';
-          showToast(`MatchFlowへ反映完了（新規${added}名・更新${updated}名・読み${readingSynced}件${mergeSuffix} / 既存レート保護）`);
+          showToast(`MatchFlowへ反映完了（新規${added}名・更新${updated}名・読み${readingSynced}件${mergeSuffix}）`);
         } catch (e) {
           showToast('MatchFlowへの反映に失敗しました', 'error');
         }
@@ -2460,7 +2765,7 @@
           const p = getP(id);
           return `<button type="button" class="ops-slot-btn ${ops.slotIdx === idx ? 'selected' : ''}" data-opslot="${idx}">
             <span><small style="color:var(--slate-500);margin-right:4px;">${slotLabels[idx]}</small>${p ? escHtml(p.name) : '?'}</span>
-            <span class="badge badge-skill">★${p ? p.skill : '-'}</span>
+            <span class="badge badge-skill">★${p ? formatSkill(p.skill) : '-'}</span>
           </button>`;
         }).join('');
 
@@ -2471,7 +2776,7 @@
           return `<button type="button" class="picker-item" data-opsub="${p.id}">
             <div style="display:flex;justify-content:space-between;font-weight:800;font-size:13px;">
               <span><span class="gender-dot ${p.gender === 'M' ? 'm' : 'f'}" style="display:inline-block;margin-right:4px;"></span>${escHtml(p.name)}</span>
-              <span class="badge badge-skill">★${p.skill}</span>
+              <span class="badge badge-skill">★${formatSkill(p.skill)}</span>
             </div>
             <div style="display:flex;gap:4px;flex-wrap:wrap;">
               <span class="badge badge-matches">${p.matchCount}戦</span>
@@ -2491,10 +2796,10 @@
           { label: '入替案2', a: [slots[0], slots[3]], b: [slots[1], slots[2]], cur: false }
         ];
         const swapHtml = swapPatterns.map((sp, i) => {
-          const sumA = (getP(sp.a[0])?.skill || 0) + (getP(sp.a[1])?.skill || 0);
-          const sumB = (getP(sp.b[0])?.skill || 0) + (getP(sp.b[1])?.skill || 0);
+          const sumA = Math.round(((getP(sp.a[0])?.skill || 0) + (getP(sp.a[1])?.skill || 0)) * 100) / 100;
+          const sumB = Math.round(((getP(sp.b[0])?.skill || 0) + (getP(sp.b[1])?.skill || 0)) * 100) / 100;
           return `<button type="button" class="swap-option-btn ${sp.cur ? 'current' : ''}" data-opswap="${i}" ${sp.cur ? 'disabled' : ''}>
-            <span>${pName(sp.a[0])}・${pName(sp.a[1])} <small style="color:var(--slate-500);">(${sumA})</small> vs ${pName(sp.b[0])}・${pName(sp.b[1])} <small style="color:var(--slate-500);">(${sumB})</small></span>
+            <span>${pName(sp.a[0])}・${pName(sp.a[1])} <small style="color:var(--slate-500);">(${sumA.toFixed(2)})</small> vs ${pName(sp.b[0])}・${pName(sp.b[1])} <small style="color:var(--slate-500);">(${sumB.toFixed(2)})</small></span>
             <span class="badge ${sp.cur ? 'badge-matches' : 'badge-tag-good'}">${sp.cur ? '現在' : '適用'}</span>
           </button>`;
         }).join('');
@@ -2693,14 +2998,14 @@
         }
         const chip = pid => {
           const p = state.session.participants[pid];
-          return `<div class="player-chip ${p.gender === 'M' ? 'm' : 'f'}"><span>${escHtml(p.name)}</span><span style="font-size:11px;">★${p.skill}</span></div>`;
+          return `<div class="player-chip ${p.gender === 'M' ? 'm' : 'f'}"><span>${escHtml(p.name)}</span><span style="font-size:11px;">★${formatSkill(p.skill)}</span></div>`;
         };
         const html = props.map((pr, i) => `
           <div class="proposal-card ${i === 0 ? 'rank-1' : ''}">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:4px;">
               <span class="badge ${i === 0 ? 'badge-tag-good' : 'badge-matches'}">第${i + 1}候補${i === 0 ? '（最適）' : ''}</span>
               <div style="display:flex;gap:4px;flex-wrap:wrap;">
-                <span class="badge ${pr.skillDiff <= 2 ? 'badge-tag-good' : 'badge-tag-warn'}">実力差${pr.skillDiff}</span>
+                <span class="badge ${pr.skillDiff <= 2 ? 'badge-tag-good' : 'badge-tag-warn'}">実力差${pr.skillDiff.toFixed(2)}</span>
                 <span class="badge badge-skill">${pr.genderLabel}</span>
                 <span class="badge ${pr.pA === 0 && pr.pB === 0 ? 'badge-tag-good' : 'badge-tag-warn'}">${pr.pA === 0 && pr.pB === 0 ? '初ペア' : `既P(${pr.pA}/${pr.pB})`}</span>
                 ${pr.hasPrio ? '<span class="badge badge-tag-prio">固定</span>' : ''}
@@ -2708,9 +3013,9 @@
               </div>
             </div>
             <div class="matchup-box">
-              <div class="team-col"><div class="team-col-head"><span>A</span><span>計${pr.sumA}</span></div>${chip(pr.teamA[0])}${chip(pr.teamA[1])}</div>
+              <div class="team-col"><div class="team-col-head"><span>A</span><span>計${pr.sumA.toFixed(2)}</span></div>${chip(pr.teamA[0])}${chip(pr.teamA[1])}</div>
               <div class="vs-pill">VS</div>
-              <div class="team-col"><div class="team-col-head"><span>B</span><span>計${pr.sumB}</span></div>${chip(pr.teamB[0])}${chip(pr.teamB[1])}</div>
+              <div class="team-col"><div class="team-col-head"><span>B</span><span>計${pr.sumB.toFixed(2)}</span></div>${chip(pr.teamB[0])}${chip(pr.teamB[1])}</div>
             </div>
             <div style="display:grid;grid-template-columns:1fr 1.6fr;gap:8px;">
               <button type="button" class="btn btn-outline btn-sm" data-ptweak="${i}">微調整</button>
@@ -2744,14 +3049,14 @@
           .sort((x, y) => x.matchCount - y.matchCount || y.consecutiveRests - x.consecutiveRests);
         const chosen = new Set(b.slots.filter(Boolean));
         const getP = id => id ? state.session.participants[id] : null;
-        const sumA = (getP(b.slots[0])?.skill || 0) + (getP(b.slots[1])?.skill || 0);
-        const sumB = (getP(b.slots[2])?.skill || 0) + (getP(b.slots[3])?.skill || 0);
+        const sumA = Math.round(((getP(b.slots[0])?.skill || 0) + (getP(b.slots[1])?.skill || 0)) * 100) / 100;
+        const sumB = Math.round(((getP(b.slots[2])?.skill || 0) + (getP(b.slots[3])?.skill || 0)) * 100) / 100;
 
         const slotHtml = (idx, lbl) => {
           const p = getP(b.slots[idx]);
           const act = b.activeSlot === idx ? 'active-target' : '';
           if (!p) return `<button type="button" class="slot-btn ${act}" data-slot="${idx}"><span>${lbl}</span><span style="font-size:10px;">${act ? '選択中' : 'タップ'}</span></button>`;
-          return `<button type="button" class="slot-btn ${p.gender === 'M' ? 'filled-m' : 'filled-f'} ${act}" data-slot="${idx}"><span>${escHtml(p.name)} ★${p.skill}</span><span>×</span></button>`;
+          return `<button type="button" class="slot-btn ${p.gender === 'M' ? 'filled-m' : 'filled-f'} ${act}" data-slot="${idx}"><span>${escHtml(p.name)} ★${formatSkill(p.skill)}</span><span>×</span></button>`;
         };
 
         const mateIdx = [1, 0, 3, 2][b.activeSlot];
@@ -2775,7 +3080,7 @@
             <button type="button" class="picker-item" data-pick="${p.id}">
               <div style="display:flex;justify-content:space-between;font-weight:800;font-size:13px;">
                 <span><span class="gender-dot ${p.gender === 'M' ? 'm' : 'f'}" style="display:inline-block;margin-right:4px;"></span>${escHtml(p.name)}</span>
-                <span class="badge badge-skill">★${p.skill}</span>
+                <span class="badge badge-skill">★${formatSkill(p.skill)}</span>
               </div>
               <div style="display:flex;gap:4px;flex-wrap:wrap;">
                 <span class="badge badge-matches">${p.matchCount}戦</span>
@@ -2788,9 +3093,9 @@
 
         openModal(`${c.label} 手動編成`, `
           <div class="builder-slots">
-            <div class="slot-team"><div class="team-col-head"><span>A</span><span>計${sumA}</span></div>${slotHtml(0, 'A-1')}${slotHtml(1, 'A-2')}</div>
+            <div class="slot-team"><div class="team-col-head"><span>A</span><span>計${sumA.toFixed(2)}</span></div>${slotHtml(0, 'A-1')}${slotHtml(1, 'A-2')}</div>
             <div class="vs-pill">VS</div>
-            <div class="slot-team"><div class="team-col-head"><span>B</span><span>計${sumB}</span></div>${slotHtml(2, 'B-1')}${slotHtml(3, 'B-2')}</div>
+            <div class="slot-team"><div class="team-col-head"><span>B</span><span>計${sumB.toFixed(2)}</span></div>${slotHtml(2, 'B-1')}${slotHtml(3, 'B-2')}</div>
           </div>
           <div class="picker-list">${pickerHtml}</div>
         `, `
@@ -2826,10 +3131,8 @@
                   <option value="F" ${t && t.gender === 'F' ? 'selected' : ''}>女性</option>
                 </select>
               </div>
-              <div><label class="field-label">実力 (1〜10)</label>
-                <select id="emSkill" class="select">
-                  ${[1,2,3,4,5,6,7,8,9,10].map(v => `<option value="${v}" ${(t ? t.skill : 5) === v ? 'selected' : ''}>★${v}</option>`).join('')}
-                </select>
+              <div><label class="field-label">実力 (1.00〜10.00)</label>
+                <input type="number" id="emSkill" class="input" min="1" max="10" step="0.01" value="${formatSkill(t ? t.skill : 5)}" placeholder="5.00">
               </div>
             </div>
           </div>
@@ -2842,13 +3145,16 @@
           const name = document.getElementById('emName').value.trim();
           const reading = document.getElementById('emReading').value.trim();
           const gender = document.getElementById('emGender').value;
-          const skill = +document.getElementById('emSkill').value;
+          const skill = roundSkill(document.getElementById('emSkill').value);
           if (!name) { showToast('名前を入力してください', 'warn'); return; }
           const now = Date.now();
           if (t) {
             syncParticipantAttrToMaster(t.id, { name, reading, gender, skill }, now);
           } else {
-            state.master.push({ id: uid('m'), name, reading, gender, skill, updatedAt: now });
+            state.master.push({
+              id: uid('m'), name, reading, gender, skill, updatedAt: now,
+              fieldUpdatedAt: { reading: reading ? now : 0, gender: now, skill: now }
+            });
           }
           saveState(); closeModal(); renderApp(); showToast('保存しました');
         };
@@ -2885,9 +3191,7 @@
                 <select class="select" style="width:auto;min-height:28px;padding:2px 6px;font-size:12px;" data-wg="${i}">
                   <option value="M" ${e.gender === 'M' ? 'selected' : ''}>男</option><option value="F" ${e.gender === 'F' ? 'selected' : ''}>女</option>
                 </select>
-                <select class="select" style="width:auto;min-height:28px;padding:2px 6px;font-size:12px;" data-ws="${i}">
-                  ${[1,2,3,4,5,6,7,8,9,10].map(v => `<option value="${v}" ${e.skill === v ? 'selected' : ''}>★${v}</option>`).join('')}
-                </select>
+                <input type="number" class="input" style="width:82px;min-height:28px;padding:2px 6px;font-size:12px;" min="1" max="10" step="0.01" value="${formatSkill(e.skill)}" data-ws="${i}">
                 <label style="font-size:11px;margin-left:auto;"><input type="checkbox" data-wm="${i}" ${e.addToMaster ? 'checked' : ''}> マスター登録</label>
               </div>
             ` : ''}
@@ -2912,7 +3216,7 @@
         const body = document.getElementById('modalBody');
         body.querySelectorAll('[data-wf]').forEach(el => el.onchange = () => p.entries[+el.dataset.wf].isFirstTime = el.checked);
         body.querySelectorAll('[data-wg]').forEach(el => el.onchange = () => p.entries[+el.dataset.wg].gender = el.value);
-        body.querySelectorAll('[data-ws]').forEach(el => el.onchange = () => p.entries[+el.dataset.ws].skill = +el.value);
+        body.querySelectorAll('[data-ws]').forEach(el => el.onchange = () => { const v = roundSkill(el.value); p.entries[+el.dataset.ws].skill = v; el.value = formatSkill(v); });
         body.querySelectorAll('[data-wm]').forEach(el => el.onchange = () => p.entries[+el.dataset.wm].addToMaster = el.checked);
         document.getElementById('wcBack').onclick = openWechatRecruitModal;
         document.getElementById('wcApply').onclick = () => {
@@ -2933,7 +3237,7 @@
             let pid = e.matchedId, isGuest = false;
             if (!pid) {
               pid = uid(e.addToMaster ? 'm' : 'g');
-              if (e.addToMaster) state.master.push({ id: pid, name: e.name, reading: '', gender: e.gender, skill: e.skill, updatedAt: Date.now() });
+              if (e.addToMaster) { const nowTs = Date.now(); const sk = roundSkill(e.skill); state.master.push({ id: pid, name: e.name, reading: '', gender: e.gender, skill: sk, updatedAt: nowTs, fieldUpdatedAt: { reading: 0, gender: nowTs, skill: nowTs } }); }
               else isGuest = true;
             }
             if (state.session.participants[pid]) {
@@ -3631,11 +3935,11 @@
               <div class="kpi-box"><div class="kpi-label">試合数幅</div><div class="kpi-val">${minM}〜${maxM}戦</div></div>
               <div class="kpi-box"><div class="kpi-label">試合中</div><div class="kpi-val">${playingCnt}面</div></div>
             </div>
-            <div class="section-header">
-              <div class="section-title">本日の試合タイムライン</div>
-              ${hist.length ? '<button type="button" class="btn btn-outline btn-xs" id="btnCopyTodayHist">履歴テキストをコピー</button>' : ''}
-            </div>
-            ${listHtml}`;
+            ${renderCollapseBar('courts_hist')}
+            ${wrapAccCard('courts_hist_timeline', '本日の試合タイムライン', `
+              ${hist.length ? '<div style="display:flex;justify-content:flex-end;margin-bottom:8px;"><button type="button" class="btn btn-outline btn-xs" id="btnCopyTodayHist">履歴テキストをコピー</button></div>' : ''}
+              ${listHtml}
+            `, { badgeHtml: `<span class="count-pill">${hist.length}試合</span>` })}`;
         }
 
         if (ui.courtSubTab === 'matrix') {
@@ -3672,7 +3976,7 @@
 
         const chip = pid => {
           const p = state.session.participants[pid];
-          return p ? `<div class="player-chip ${p.gender === 'M' ? 'm' : 'f'}"><span>${escHtml(p.name)}</span><span style="font-size:11px;">★${p.skill}</span></div>` : '';
+          return p ? `<div class="player-chip ${p.gender === 'M' ? 'm' : 'f'}"><span>${escHtml(p.name)}</span><span style="font-size:11px;">★${formatSkill(p.skill)}</span></div>` : '';
         };
 
         const courtsHtml = activeCourts.map(c => {
@@ -3692,8 +3996,8 @@
               </div>
             `;
           }
-          const sumA = c.teamA.reduce((s, id) => s + (state.session.participants[id]?.skill || 0), 0);
-          const sumB = c.teamB.reduce((s, id) => s + (state.session.participants[id]?.skill || 0), 0);
+          const sumA = Math.round(c.teamA.reduce((s, id) => s + roundSkill(state.session.participants[id]?.skill, 0), 0) * 100) / 100;
+          const sumB = Math.round(c.teamB.reduce((s, id) => s + roundSkill(state.session.participants[id]?.skill, 0), 0) * 100) / 100;
           const elapsed = getCourtElapsedSec(c);
           const lvl = c.pausedAt ? 'paused' : getTimerAlertLevel(elapsed);
           const cardCls = lvl === 'alert' ? 'court-alert' : lvl === 'warn' ? 'court-warn' : '';
@@ -3707,9 +4011,9 @@
               </div>
               <div class="court-body">
                 <div class="matchup-box">
-                  <div class="team-col"><div class="team-col-head"><span>A</span><span>計${sumA}</span></div>${chip(c.teamA[0])}${chip(c.teamA[1])}</div>
+                  <div class="team-col"><div class="team-col-head"><span>A</span><span>計${sumA.toFixed(2)}</span></div>${chip(c.teamA[0])}${chip(c.teamA[1])}</div>
                   <div class="vs-pill">VS</div>
-                  <div class="team-col"><div class="team-col-head"><span>B</span><span>計${sumB}</span></div>${chip(c.teamB[0])}${chip(c.teamB[1])}</div>
+                  <div class="team-col"><div class="team-col-head"><span>B</span><span>計${sumB.toFixed(2)}</span></div>${chip(c.teamB[0])}${chip(c.teamB[1])}</div>
                 </div>
                 <div class="court-playing-actions">
                   <button type="button" class="btn btn-outline btn-sm" data-court-ops="${c.id}" style="min-height:40px;padding:0 10px;">⇄ 交代</button>
@@ -3744,7 +4048,7 @@
               <div class="wait-card-top">
                 <div class="wait-name-wrap"><span class="gender-dot ${p.gender === 'M' ? 'm' : 'f'}"></span><span class="wait-name">${escHtml(p.name)}</span></div>
                 <div class="wait-badges">
-                  <span class="badge badge-skill">★${p.skill}</span>
+                  <span class="badge badge-skill">★${formatSkill(p.skill)}</span>
                   <span class="badge badge-matches">${p.matchCount}戦</span>
                   ${p.status === 'waiting' && p.consecutiveRests > 0 ? `<span class="badge ${p.consecutiveRests >= 2 ? 'badge-rest-high' : 'badge-rest-1'}">${p.consecutiveRests}休</span>` : ''}
                 </div>
@@ -3774,7 +4078,7 @@
                   <div class="coming-up-head">
                     <div class="coming-up-title">🔮 次戦候補プレビュー（Coming Up）</div>
                     <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
-                      <span class="badge ${pr.skillDiff <= 2 ? 'badge-tag-good' : 'badge-tag-warn'}">実力差${pr.skillDiff}</span>
+                      <span class="badge ${pr.skillDiff <= 2 ? 'badge-tag-good' : 'badge-tag-warn'}">実力差${pr.skillDiff.toFixed(2)}</span>
                       <span class="badge badge-skill">${pr.genderLabel}</span>
                       <span class="badge ${pr.pA === 0 && pr.pB === 0 ? 'badge-tag-good' : 'badge-tag-warn'}">${pr.pA === 0 && pr.pB === 0 ? '初ペア' : `既P(${pr.pA}/${pr.pB})`}</span>
                       ${pr.hasPrio ? '<span class="badge badge-tag-prio">固定</span>' : ''}
@@ -3783,9 +4087,9 @@
                     </div>
                   </div>
                   <div class="matchup-box" style="margin-bottom:0;">
-                    <div class="team-col" style="background:rgba(255,255,255,0.85);"><div class="team-col-head"><span>A</span><span>計${pr.sumA}</span></div>${chip(pr.teamA[0])}${chip(pr.teamA[1])}</div>
+                    <div class="team-col" style="background:rgba(255,255,255,0.85);"><div class="team-col-head"><span>A</span><span>計${pr.sumA.toFixed(2)}</span></div>${chip(pr.teamA[0])}${chip(pr.teamA[1])}</div>
                     <div class="vs-pill">VS</div>
-                    <div class="team-col" style="background:rgba(255,255,255,0.85);"><div class="team-col-head"><span>B</span><span>計${pr.sumB}</span></div>${chip(pr.teamB[0])}${chip(pr.teamB[1])}</div>
+                    <div class="team-col" style="background:rgba(255,255,255,0.85);"><div class="team-col-head"><span>B</span><span>計${pr.sumB.toFixed(2)}</span></div>${chip(pr.teamB[0])}${chip(pr.teamB[1])}</div>
                   </div>
                   <div class="coming-up-actions">
                     ${emptyCourt
@@ -3806,15 +4110,19 @@
         }
 
         const playingCount = activeCourts.filter(c => c.status === 'playing').length;
-        return `${subTabs}
-          <div class="section-header" style="margin-bottom:8px;">
-            <div class="section-title">コート状況 <span class="count-pill">試合中 ${playingCount} / ${activeCourts.length}面</span></div>
+        const courtsSection = wrapAccCard('courts_live_courts', 'コート状況', `
+          <div style="display:flex;justify-content:flex-end;margin-bottom:8px;">
             <button type="button" class="btn btn-outline btn-xs" id="btnCopyCourtAssign" ${playingCount ? '' : 'disabled'}>📋 現在のコート割をコピー</button>
           </div>
-          <div class="courts-grid">${courtsHtml}</div>
-          ${comingUpHtml}
-          <div class="section-header"><div class="section-title">待機者リスト <span class="count-pill">待機 ${waitingCount}名 / 当日計 ${allP.length}名</span></div></div>
-          ${focusHtml}<div class="waiting-grid">${waitHtml}</div>`;
+          <div class="courts-grid" style="margin-bottom:0;">${courtsHtml}</div>
+        `, { badgeHtml: `<span class="count-pill">試合中 ${playingCount} / ${activeCourts.length}面</span>` });
+        const previewSection = comingUpHtml
+          ? wrapAccCard('courts_live_preview', '🔮 次戦候補プレビュー', comingUpHtml, { cardClass: 'acc-card-emerald' })
+          : '';
+        const waitingSection = wrapAccCard('courts_live_waiting', '待機者リスト', `
+          ${focusHtml}<div class="waiting-grid">${waitHtml}</div>
+        `, { badgeHtml: `<span class="count-pill">待機 ${waitingCount}名 / 当日計 ${allP.length}名</span>` });
+        return `${subTabs}${renderCollapseBar('courts_live')}${courtsSection}${previewSection}${waitingSection}`;
       }
 
       function renderMemberListHtml() {
@@ -3839,7 +4147,7 @@
                   <span style="font-weight:800;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(m.name)}</span>
                   ${rdHtml}
                 </span>
-                <span class="badge badge-skill">★${m.skill}</span>
+                <span class="badge badge-skill">★${formatSkill(m.skill)}</span>
               </label>
               <div style="display:flex;gap:5px;">
                 <button type="button" class="btn btn-outline btn-xs" data-medit="${m.id}">編集</button>
@@ -3852,33 +4160,32 @@
 
       function renderMembersTab() {
         const rows = renderMemberListHtml();
+        const todayCnt = Object.keys(state.session.participants).length;
 
         return `
-          <div class="card" style="background:linear-gradient(135deg,#ecfdf5,#f0fdfa);border-color:#99f6e4;">
+          ${renderCollapseBar('members')}
+
+          ${wrapAccCard('members_wechat', '📥 WeChat募集文から一括取込', `
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-              <div><div style="font-weight:800;font-size:14px;">WeChat募集文から一括取込</div><div style="font-size:11px;color:var(--navy-600);">回数・日時・会費・コート・参加順・(初参加)を自動反映</div></div>
+              <div style="font-size:11.5px;color:var(--navy-600);">回数・日時・会費・コート・参加順・(初参加)を自動反映</div>
               <button type="button" class="btn btn-primary btn-sm" id="btnWcRecruit">貼り付けて取込</button>
             </div>
-          </div>
+          `, { cardClass: 'acc-card-emerald' })}
 
-          <div class="card" style="background:linear-gradient(135deg,#eff6ff,#f0f9ff);border-color:#bae6fd;">
-            <div style="font-weight:800;font-size:13.5px;color:#0369a1;margin-bottom:4px;">🔄 MatchFlow メンバーマスター双方向同期</div>
-            <div style="font-size:11px;color:var(--navy-600);margin-bottom:8px;">実力(1〜10)・性別・読み（音声用）を双方向同期します（MatchFlowのレートは四捨五入してskill 1〜10へ変換）。</div>
+          ${wrapAccCard('members_mf_sync', '<span style="color:#0369a1;">🔄 MatchFlow メンバーマスター双方向同期</span>', `
+            <div style="font-size:11px;color:var(--navy-600);margin-bottom:8px;">レート（小数点以下2桁）・性別・読み（音声用）を双方向同期します（片側のみ存在するメンバーは削除せず保護・非破壊マージ）。</div>
             <div style="display:flex;flex-wrap:wrap;gap:6px;">
               <button type="button" class="btn btn-primary btn-xs" id="btnMfPull">MatchFlowから取込</button>
               <button type="button" class="btn btn-navy btn-xs" id="btnMfPush">MatchFlowへ反映</button>
               <button type="button" class="btn btn-outline btn-xs" id="btnMfJsonBtn">MatchFlow JSON読込</button>
               <input type="file" id="inpMfJsonFile" accept=".json,application/json" style="display:none;">
             </div>
-          </div>
+          `, { cardClass: 'acc-card-blue' })}
 
-          <div class="card">
-            <div class="section-header">
-              <div class="section-title">参加者マスター <span class="count-pill">当日 ${Object.keys(state.session.participants).length} / 計 ${state.master.length}名</span></div>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button type="button" class="btn btn-outline btn-sm" id="btnOpenMergeMembers">🔗 名寄せ</button>
-                <button type="button" class="btn btn-navy btn-sm" id="btnNewM">＋ 新規登録</button>
-              </div>
+          ${wrapAccCard('members_master', '参加者マスター', `
+            <div style="display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+              <button type="button" class="btn btn-outline btn-sm" id="btnOpenMergeMembers">🔗 名寄せ</button>
+              <button type="button" class="btn btn-navy btn-sm" id="btnNewM">＋ 新規登録</button>
             </div>
             <input type="search" id="mSearch" class="input" placeholder="名前・読み（音声用）で検索（100名以上対応）..." value="${escHtml(ui.memberSearch)}" style="margin-bottom:8px;">
             <div class="sub-tabs" style="margin-bottom:6px;">
@@ -3887,16 +4194,15 @@
               <button type="button" class="sub-tab-btn ${ui.memberFilter === 'unchecked' ? 'active' : ''}" data-mf="unchecked">未参加</button>
             </div>
             <div id="mList">${rows}</div>
-          </div>
+          `, { badgeHtml: `<span class="count-pill">当日 ${todayCnt} / 計 ${state.master.length}名</span>` })}
 
-          <div class="card">
-            <div class="section-header"><div class="section-title">ゲストをその場で追加</div></div>
+          ${wrapAccCard('members_guest', 'ゲストをその場で追加', `
             <div class="form-grid">
               <div class="form-row-2">
                 <input id="gName" class="input" placeholder="名前">
                 <div class="form-row-2">
                   <select id="gGen" class="select"><option value="M">男</option><option value="F">女</option></select>
-                  <select id="gSki" class="select">${[1,2,3,4,5,6,7,8,9,10].map(v => `<option value="${v}" ${v === 5 ? 'selected' : ''}>★${v}</option>`).join('')}</select>
+                  <input type="number" id="gSki" class="input" min="1" max="10" step="0.01" value="5.00" placeholder="実力 (1.00〜10.00)">
                 </div>
               </div>
               <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
@@ -3904,7 +4210,7 @@
                 <button type="button" class="btn btn-primary btn-sm" id="btnAddGuest">ゲスト追加</button>
               </div>
             </div>
-          </div>
+          `)}
         `;
       }
 
@@ -3995,8 +4301,9 @@
             <div class="kpi-box navy"><div class="kpi-label">コート代チャージ残高</div><div class="kpi-val" id="accChgVal">${formatSignedYuan(s.charge)}</div></div>
           </div>
 
-          <div class="card">
-            <div class="section-header"><div class="section-title">開催・会計設定</div></div>
+          ${renderCollapseBar('accounting')}
+
+          ${wrapAccCard('acc_settings', '開催・会計設定', `
             <div class="form-grid">
               <div class="form-row-2">
                 <div><label class="field-label">日付</label><input type="date" id="accDate" class="input" value="${acc.date}"></div>
@@ -4048,24 +4355,14 @@
                 `}
               </div>
             </div>
-          </div>
+          `, { badgeHtml: `<span class="count-pill">第${acc.sessionNumber}回 / ${acc.unitFee}元</span>` })}
 
-          <div class="card">
-            <div class="collapsible-head ${ui.accParticipantsCollapsed ? 'collapsed' : ''}" id="accParticipantsToggle" role="button" tabindex="0" aria-expanded="${!ui.accParticipantsCollapsed}">
-              <div class="section-title">
-                <span class="collapse-chevron">${ui.accParticipantsCollapsed ? '▶' : '▼'}</span>
-                <span>当日参加者（チェックイン順）</span>
-              </div>
-              <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-                <span class="count-pill" id="accParticipantsFeePill">${s.ordered.length}人 / +${s.totalFee}元</span>
-                ${s.ordered.length ? `<span class="badge ${paidCnt === payableCnt ? 'badge-tag-good' : 'badge-tag-warn'}">集金済 ${paidCnt}/${payableCnt}人</span>` : ''}
-              </div>
-            </div>
-            ${ui.accParticipantsCollapsed ? '' : `${paySummaryHtml}${pRows}`}
-          </div>
+          ${wrapAccCard('acc_participants', '当日参加者（チェックイン順）', `${paySummaryHtml}${pRows}`, {
+            defaultOpen: !ui.accParticipantsCollapsed,
+            badgeHtml: `<span class="count-pill" id="accParticipantsFeePill">${s.ordered.length}人 / +${s.totalFee}元</span>${s.ordered.length ? `<span class="badge ${paidCnt === payableCnt ? 'badge-tag-good' : 'badge-tag-warn'}">集金済 ${paidCnt}/${payableCnt}人</span>` : ''}`
+          })}
 
-          <div class="card">
-            <div class="section-header"><div class="section-title">その他 収支項目</div></div>
+          ${wrapAccCard('acc_items', 'その他 収支項目', `
             <div class="preset-chips">
               <button type="button" class="preset-chip exp" data-pn="コートチャージ代" data-pt="expense">− コートチャージ代</button>
               <button type="button" class="preset-chip exp" data-pn="シャトル代" data-pt="expense">− シャトル代</button>
@@ -4082,21 +4379,17 @@
             </div>
             <button type="button" class="btn btn-navy btn-sm btn-block" id="btnAddIt" style="margin-bottom:8px;">収支項目を追加</button>
             ${itRows}
-          </div>
+          `, { badgeHtml: `<span class="count-pill">${acc.items.length}件</span>` })}
 
-          <div class="card" style="border-color:var(--emerald-500);">
-            <div class="section-header"><div class="section-title">WeChat報告テキスト</div></div>
+          ${wrapAccCard('acc_wechat', 'WeChat報告テキスト', `
             <div class="wechat-preview" id="wcReportPrev">${escHtml(report)}</div>
             <div style="display:grid;gap:8px;">
               <button type="button" class="btn btn-primary btn-block" id="btnCopyWc">WeChat用にコピー</button>
               <button type="button" class="btn btn-outline btn-block" id="btnFinalize">今回分を確定して次回へ繰越（DB自動保存）</button>
             </div>
-          </div>
+          `, { cardClass: 'acc-card-border-emerald' })}
 
-          <div class="card">
-            <div class="section-header"><div class="section-title">過去の会計履歴 <span class="count-pill">${(state.accountingHistory || []).length}件</span></div></div>
-            ${histRows}
-          </div>
+          ${wrapAccCard('acc_history', '過去の会計履歴', histRows, { badgeHtml: `<span class="count-pill">${(state.accountingHistory || []).length}件</span>` })}
         `;
       }
 
@@ -4111,13 +4404,11 @@
         ).join('');
 
         const filterBar = `
-          <div class="card">
-            <div class="section-header">
-              <div class="section-title">履歴・統計（忘年会集計）</div>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button type="button" class="btn btn-outline btn-sm" id="btnOpenMergeStats">🔗 名寄せ</button>
-                <button type="button" class="btn btn-primary btn-sm" id="btnBulkImp">📥 過去ログ一括取込</button>
-              </div>
+          ${renderCollapseBar('stats')}
+          ${wrapAccCard('stats_filter', '履歴・統計（忘年会集計）', `
+            <div style="display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+              <button type="button" class="btn btn-outline btn-sm" id="btnOpenMergeStats">🔗 名寄せ</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btnBulkImp">📥 過去ログ一括取込</button>
             </div>
             <div class="sub-tabs" style="margin-bottom:8px;">
               ${yearBtnsHtml}
@@ -4139,7 +4430,7 @@
                 <button type="button" class="btn btn-outline btn-xs" id="btnExportCsv">CSV出力</button>
               </div>
             </div>
-          </div>
+          `, { badgeHtml: `<span class="count-pill">${an.totalSessions}回</span>` })}
 
           <div class="kpi-grid">
             <div class="kpi-box"><div class="kpi-label">開催回数</div><div class="kpi-val">${an.totalSessions}回</div></div>
@@ -4167,39 +4458,36 @@
               <td>${r.rate}%</td>
             </tr>
           `).join('');
-          subHtml = `<div class="card" style="padding:0;overflow:hidden;">
-            ${rows ? `<div class="data-table-wrap" style="border:none;"><table class="data-table"><thead><tr><th>順位</th><th>名前（タップで詳細）</th><th>回数</th><th>参加率</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty-state">対象期間のデータがありません</div>'}
-          </div>`;
+          subHtml = wrapAccCard('stats_ranking', '参加回数ランキング',
+            rows ? `<div class="data-table-wrap" style="border:none;"><table class="data-table"><thead><tr><th>順位</th><th>名前（タップで詳細）</th><th>回数</th><th>参加率</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty-state">対象期間のデータがありません</div>',
+            { bodyClass: 'no-pad', badgeHtml: `<span class="count-pill">${an.ranking.length}名</span>` });
         } else if (ui.statsSubTab === 'streaks') {
           subHtml = `
-            <div class="card">
-              <div class="section-header"><div class="section-title">🏆 皆勤賞・準皆勤</div></div>
+            ${wrapAccCard('stats_perfect', '🏆 皆勤賞・準皆勤', `
               ${an.perfect.length ? `<div style="margin-bottom:8px;"><span class="badge badge-gold">皆勤賞 (${an.totalSessions}回)</span> <strong style="margin-left:6px;">${an.perfect.map(x => escHtml(x.name)).join('、')}</strong></div>` : '<div style="font-size:12px;color:var(--slate-500);margin-bottom:6px;">皆勤賞の該当者はいません</div>'}
               ${an.nearPerfect.length ? `<div><span class="badge badge-tag-good">準皆勤 (${an.totalSessions - 1}回)</span> <strong style="margin-left:6px;">${an.nearPerfect.map(x => escHtml(x.name)).join('、')}</strong></div>` : ''}
-            </div>
-            <div class="card">
-              <div class="section-header"><div class="section-title">🔥 最大連続参加ランキング</div></div>
+            `)}
+            ${wrapAccCard('stats_max_streak', '🔥 最大連続参加ランキング', `
               ${an.maxStreaks.slice(0, 10).map((s, i) => `
                 <div class="list-row">
                   <div><strong>${i + 1}位 ${escHtml(s.name)}</strong> <span style="font-size:11px;color:var(--slate-500);">(${s.maxStart}〜${s.maxEnd})</span></div>
                   <span class="badge badge-matches">${s.maxStreak}連続</span>
                 </div>
               `).join('') || '<div class="empty-state">2連続以上の記録がありません</div>'}
-            </div>
-            <div class="card">
-              <div class="section-header"><div class="section-title">⚡ 現在継続中の連続参加</div></div>
+            `)}
+            ${wrapAccCard('stats_cur_streak', '⚡ 現在継続中の連続参加', `
               ${an.activeStreaks.slice(0, 10).map(s => `
                 <div class="list-row"><strong>${escHtml(s.name)}</strong><span class="badge badge-tag-good">${s.curStreak}連続中</span></div>
               `).join('') || '<div class="empty-state">現在継続中の記録はありません</div>'}
-            </div>
+            `)}
           `;
         } else if (ui.statsSubTab === 'firsts') {
           const rows = an.firstTimers.map(f => `
             <tr><td><strong>${escHtml(f.name)}</strong></td><td>${f.firstDate}</td><td>${escHtml(f.firstSession)}</td><td><strong>${f.count}回</strong></td></tr>
           `).join('');
-          subHtml = `<div class="card" style="padding:0;overflow:hidden;">
-            ${rows ? `<div class="data-table-wrap" style="border:none;"><table class="data-table"><thead><tr><th>名前</th><th>初参加日</th><th>回</th><th>期間計</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty-state">期間内の新規初参加者はいません</div>'}
-          </div>`;
+          subHtml = wrapAccCard('stats_first', '新規初参加者一覧',
+            rows ? `<div class="data-table-wrap" style="border:none;"><table class="data-table"><thead><tr><th>名前</th><th>初参加日</th><th>回</th><th>期間計</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty-state">期間内の新規初参加者はいません</div>',
+            { bodyClass: 'no-pad', badgeHtml: `<span class="count-pill">${an.firstTimers.length}名</span>` });
         } else if (ui.statsSubTab === 'monthly') {
           const maxP = Math.max(1, ...an.monthly.map(m => m.totalPeople));
           const bars = an.monthly.map(m => `
@@ -4213,15 +4501,12 @@
             <tr><td><strong>${m.ym}</strong></td><td>${m.sessions}回</td><td>${m.totalPeople}人</td><td>${(m.totalPeople / m.sessions).toFixed(1)}人</td></tr>
           `).join('');
           subHtml = `
-            <div class="card">
-              <div class="section-header"><div class="section-title">月別 延べ参加人数チャート</div></div>
-              ${bars ? `<div class="bar-chart">${bars}</div>` : '<div class="empty-state">データがありません</div>'}
-            </div>
-            ${rows ? `<div class="card" style="padding:0;overflow:hidden;"><div class="data-table-wrap" style="border:none;"><table class="data-table"><thead><tr><th>月</th><th>開催</th><th>延べ人数</th><th>平均</th></tr></thead><tbody>${rows}</tbody></table></div></div>` : ''}
+            ${wrapAccCard('stats_monthly_chart', '月別 延べ参加人数チャート', bars ? `<div class="bar-chart">${bars}</div>` : '<div class="empty-state">データがありません</div>')}
+            ${rows ? wrapAccCard('stats_monthly_table', '月別 集計テーブル', `<div class="data-table-wrap" style="border:none;"><table class="data-table"><thead><tr><th>月</th><th>開催</th><th>延べ人数</th><th>平均</th></tr></thead><tbody>${rows}</tbody></table></div>`, { bodyClass: 'no-pad' }) : ''}
           `;
         } else {
           const rev = [...logs].reverse();
-          subHtml = `
+          subHtml = wrapAccCard('stats_logs', '練習ログ一覧', `
             <div style="margin-bottom:8px;display:flex;justify-content:flex-end;">
               <button type="button" class="btn btn-navy btn-sm" id="btnAddLogManual">＋ 過去回を手動追加</button>
             </div>
@@ -4236,8 +4521,8 @@
                 </div>
                 <div style="font-size:12px;color:var(--navy-700);">計${l.participants.length}人：${l.participants.map(p => p.isFirstTime ? `${escHtml(p.name)}(初)` : escHtml(p.name)).join('、')}</div>
               </div>
-            `).join('') || '<div class="card empty-state">ログがありません</div>'}
-          `;
+            `).join('') || '<div class="empty-state">ログがありません</div>'}
+          `, { badgeHtml: `<span class="count-pill">${logs.length}回</span>` });
         }
 
         return `${filterBar}${subHtml}`;
@@ -4272,8 +4557,9 @@
         }).join('');
 
         return `
-          <div class="card">
-            <div class="section-header"><div class="section-title">コート運用・タイマー設定</div></div>
+          ${renderCollapseBar('settings')}
+
+          ${wrapAccCard('settings_court', 'コート運用・タイマー設定', `
             <div class="form-grid">
               <div class="form-row-2">
                 <div><label class="field-label">試合時間 注意目安（分・0でOFF）</label><input type="number" min="0" max="120" id="setWarnMin" class="input" value="${state.settings.warnMinutes}"></div>
@@ -4289,10 +4575,9 @@
                 <div style="font-size:11px;color:var(--slate-500);margin-top:3px;">「📊 記録」ボタンから開くMatchFlowのURL（入力すると自動保存されます）</div>
               </div>
             </div>
-          </div>
+          `)}
 
-          <div class="card">
-            <div class="section-header"><div class="section-title">常設 固定ペア／NGペア（マスター永続）</div></div>
+          ${wrapAccCard('settings_master_rules', '常設 固定ペア／NGペア（マスター永続）', `
             <p style="font-size:11.5px;color:var(--slate-500);margin:0 0 8px;">「本日リセット」でも消えません。2名が当日参加すると自動提案・手動編成に自動反映されます。</p>
             ${state.master.length < 2 ? '<div class="empty-state">マスターに2名以上登録してください</div>' : `
               <div class="form-grid" style="margin-bottom:8px;">
@@ -4305,10 +4590,9 @@
               </div>
             `}
             ${masterRules || '<div style="font-size:12px;color:var(--slate-400);">登録された常設ルールはありません</div>'}
-          </div>
+          `, { badgeHtml: `<span class="count-pill">${(state.masterPairRules || []).length}件</span>` })}
 
-          <div class="card">
-            <div class="section-header"><div class="section-title">当日限定 固定ペア／NGペア</div></div>
+          ${wrapAccCard('settings_today_rules', '当日限定 固定ペア／NGペア', `
             ${list.length < 2 ? '<div class="empty-state">当日参加者が2名以上必要です</div>' : `
               <div class="form-grid" style="margin-bottom:8px;">
                 <div class="form-row-2"><select id="rP1" class="select">${opts}</select><select id="rP2" class="select">${opts}</select></div>
@@ -4319,25 +4603,23 @@
               </div>
             `}
             ${rules}
-          </div>
+          `, { badgeHtml: `<span class="count-pill">${(state.session.pairRules || []).length}件</span>` })}
 
-          <div class="card">
-            <div class="section-header"><div class="section-title">JSONバックアップ・復元</div></div>
+          ${wrapAccCard('settings_backup', 'JSONバックアップ・復元', `
             <p style="font-size:12px;color:var(--slate-500);margin:0 0 8px;">マスター・会計設定・練習履歴DBすべてを保存・復元します。</p>
             <div class="form-row-2" style="margin-bottom:8px;">
               <button type="button" class="btn btn-navy btn-sm" id="btnExpJson">JSON保存</button>
               <button type="button" class="btn btn-outline btn-sm" id="btnCopyJson">JSONコピー</button>
             </div>
             <input type="file" id="impJsonFile" accept=".json,application/json" class="input" style="padding:5px;">
-          </div>
+          `)}
 
-          <div class="card" style="border-color:#fecaca;">
-            <div class="section-header"><div class="section-title" style="color:var(--red-700);">リセット</div></div>
+          ${wrapAccCard('settings_reset', '<span style="color:var(--red-700);">リセット</span>', `
             <div style="display:grid;gap:8px;">
               <button type="button" class="btn btn-danger-outline" id="btnResetToday">本日の試合データのみリセット</button>
               <button type="button" class="btn btn-danger" id="btnResetAll">全データを初期化（サンプル状態へ）</button>
             </div>
-          </div>
+          `, { cardClass: 'acc-card-danger' })}
         `;
       }
 
@@ -4493,7 +4775,7 @@
             pushUndo(`ゲスト${name}追加`);
             const id = uid('g');
             state.session.participants[id] = {
-              id, name, reading: '', gender: document.getElementById('gGen').value, skill: +document.getElementById('gSki').value,
+              id, name, reading: '', gender: document.getElementById('gGen').value, skill: roundSkill(document.getElementById('gSki').value),
               isGuest: true, status: 'waiting', matchCount: getMinMatchesForLateJoin(), consecutiveRests: 0,
               courtId: null, order: state.session.nextCheckinOrder++, isFirstTime: document.getElementById('gFirst').checked,
               feeType: 'normal', feeCustomAmount: null, feePaid: false, feeNote: ''
@@ -4833,6 +5115,18 @@
         else if (ui.activeTab === 'accounting') main.innerHTML = renderAccountingTab();
         else if (ui.activeTab === 'stats') main.innerHTML = renderStatsTab();
         else main.innerHTML = renderSettingsTab();
+        main.querySelectorAll('details.acc-card[data-acc-key]').forEach(el => {
+          el.addEventListener('toggle', () => setSectionOpen(el.dataset.accKey, el.open));
+        });
+        main.querySelectorAll('[data-acc-all]').forEach(btn => {
+          btn.onclick = () => {
+            const shouldOpen = btn.dataset.accAll === 'open';
+            main.querySelectorAll('details.acc-card[data-acc-key]').forEach(el => {
+              el.open = shouldOpen;
+              setSectionOpen(el.dataset.accKey, shouldOpen);
+            });
+          };
+        });
         bindTabEvents();
         window.scrollTo(scrollX, scrollY);
       }
